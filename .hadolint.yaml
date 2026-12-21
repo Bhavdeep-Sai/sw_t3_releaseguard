@@ -1,0 +1,10 @@
+# Hadolint configuration for ReleaseGuard Dockerfiles
+# Fails builds on warning or higher without blanket rule exclusions.
+failure-threshold: warning
+no-fail: false
+strict-labels: false
+
+# Restrict base images to trusted official registries once Dockerfiles are implemented.
+trustedRegistries:
+  - docker.io
+  - ghcr.io

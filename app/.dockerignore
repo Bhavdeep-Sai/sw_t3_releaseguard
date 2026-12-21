@@ -1,0 +1,15 @@
+# Build context exclusions for app/
+node_modules
+**/node_modules
+dist
+**/dist
+build
+**/build
+coverage
+**/coverage
+.env
+.env.*
+*.log
+*.tmp
+.DS_Store
+Thumbs.db

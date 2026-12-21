@@ -1,0 +1,76 @@
+# ReleaseGuard — Architecture and Technical Decision Log
+
+> **Status:** All decisions below are **Planned** technical decisions for the MVP (PRD v1.3).  
+> They will be updated to *Accepted* / *Verified* only after implementation and review.
+
+---
+
+## Decision Summary
+
+| ID | Decision | Status | Category |
+|---|---|---|---|
+| D-01 | React, TypeScript, Vite, and Tailwind CSS for the frontend | Planned | Frontend |
+| D-02 | Node.js, Express, and TypeScript for the backend API & monitor | Planned | Backend |
+| D-03 | PostgreSQL with Prisma ORM for persistence | Planned | Database |
+| D-04 | Docker Compose v2 with five isolated services | Planned | Infrastructure |
+| D-05 | Nginx as the single reverse proxy and host entry point | Planned | Networking |
+| D-06 | GitHub Actions for automated CI verification | Planned | CI/CD |
+| D-07 | Docker named volume (`pgdata`) for PostgreSQL persistence | Planned | Data Protection |
+| D-08 | Operator-controlled manual rollback (no Docker socket in API) | Planned | Reliability / Security |
+| D-09 | Dedicated internal Docker network (`releaseguard-net`) | Planned | Security |
+| D-10 | `docker-compose.yml` as the single root Compose filename | Planned | Repository Standard |
+
+---
+
+## Decision Details
+
+### D-01: React, TypeScript, Vite, and Tailwind CSS
+- **Context:** The MVP needs a single, fast, maintainable read-only dashboard for monitoring status and incidents.
+- **Decision (Planned):** Build `app/frontend/` using React, TypeScript, Vite, and Tailwind CSS, served as a static production bundle on internal port `80`.
+- **Rationale:** Strong typing prevents API contract mismatches, Vite offers fast builds and clean static output, and Tailwind CSS simplifies building clear, accessible status indicators without heavy UI library overhead.
+
+### D-02: Node.js, Express, and TypeScript
+- **Context:** The backend must serve REST endpoints under `/api/`, verify PostgreSQL readiness, and run scheduled HTTP health checks every 10 seconds with a 2-second timeout.
+- **Decision (Planned):** Build `app/api/` with Node.js, Express, and TypeScript. Keep the scheduled monitoring loop inside the `api` process for the MVP.
+- **Rationale:** Reduces operational complexity by avoiding a separate worker service within the 14-day delivery window, shares TypeScript types and Prisma client directly, and satisfies PRD v1.3's five-service limit.
+
+### D-03: PostgreSQL and Prisma ORM
+- **Context:** Monitoring checks, incidents, and release records must survive container replacement and support logical backup and isolated restoration.
+- **Decision (Planned):** Use PostgreSQL (`postgres:5432`) with Prisma ORM and committed SQL migrations in `app/api/prisma/migrations/`.
+- **Rationale:** PostgreSQL provides transactional guarantees (including preventing duplicate active incidents), reliable `pg_dump`/`pg_restore` backups, and strong industry alignment. Prisma provides type-safe queries and reproducible migrations.
+
+### D-04: Docker Compose v2
+- **Context:** A second team member must start the complete stack from a fresh clone within 5 minutes without installing Node.js or PostgreSQL on the host.
+- **Decision (Planned):** Orchestrate exactly five services (`nginx`, `frontend`, `api`, `postgres`, `demo-service`) using Docker Compose v2 with bounded healthchecks and readiness ordering.
+- **Rationale:** Repeatable local deployment, consistent parity between developer laptops and GitHub Actions CI, and simple operator commands.
+
+### D-05: Nginx Reverse Proxy
+- **Context:** Browser traffic must reach both the static frontend and the Express API through a single loopback entry point without exposing internal services or dealing with CORS complexity.
+- **Decision (Planned):** Run `nginx` publishing `127.0.0.1:8080:80`, routing `/` to `frontend:80` and `/api/` to `api:3000` (preserving the `/api/` prefix).
+- **Rationale:** Enforces a minimal attack surface (single loopback port), hides internal service topology, and matches PRD v1.3 routing requirements.
+
+### D-06: GitHub Actions
+- **Context:** Pull requests must be verified beyond whether they merely compile (F3).
+- **Decision (Planned):** Use `.github/workflows/ci.yml` to run linting, automated tests, Docker image builds, full-stack Compose startup, smoke tests through Nginx, failure log preservation, and guaranteed cleanup.
+- **Rationale:** Native integration with GitHub PRs, transparent pass/fail checks for reviewers, and artifact retention for diagnostic logs.
+
+### D-07: PostgreSQL Named Volume (`pgdata`)
+- **Context:** Application container replacement or upgrades must not erase monitoring history (F4).
+- **Decision (Planned):** Mount a Docker named volume called `pgdata` for PostgreSQL data storage. Never delete this volume during normal troubleshooting or container replacement.
+- **Rationale:** Decouples database lifecycle from container lifecycle and supports safe persistence verification and logical backups.
+
+### D-08: Manual Rollback (No Automated Docker Control in API)
+- **Context:** Rolling back a failed release should be safe, verifiable, and compatible with database state (F5).
+- **Decision (Planned):** Recovery remains an operator-controlled procedure documented in `docs/runbook.md` and assisted by `scripts/rollback.sh`. The `api` container does **not** mount `/var/run/docker.sock`.
+- **Rationale:** Avoids giving a web API root-equivalent host privileges, prevents unsafe automatic rollbacks when DB compatibility is uncertain, and aligns with PRD v1.3 scope (automated rollback is explicitly Future/F9).
+
+### D-09: Internal Docker Service Networking (`releaseguard-net`)
+- **Context:** Internal components (API, database, frontend server, demo app) should not be reachable directly from the host network.
+- **Decision (Planned):** Place all five services on a dedicated bridge network named `releaseguard-net`. Only `nginx` publishes a loopback host port (`127.0.0.1:8080:80`).
+- **Rationale:** Enforces least-privilege network exposure and guarantees all service-to-service communication uses Compose DNS names (`postgres`, `api`, `frontend`, `demo-service`).
+
+### D-10: `docker-compose.yml` as the Root Compose Filename
+- **Context:** PRD v1.3 Section 10 references `compose.yaml` as the proposed implementation contract filename, while the university's required repository structure mandates `docker-compose.yml` at the repository root.
+- **Decision (Planned):** Use **`docker-compose.yml`** as the single root Docker Compose configuration file and do not create a duplicate `compose.yaml`.
+- **Rationale:** Satisfies the university repository structure requirement without maintaining two drifting Compose files. Functional requirements, service names, ports, routing, and acceptance criteria from PRD v1.3 remain completely unchanged.
+- **Note:** This deviation in filename is recorded here explicitly rather than silently modifying `docs/PRD.md`.
