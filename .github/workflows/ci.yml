@@ -1,0 +1,12 @@
+# SCAFFOLD ONLY — Not yet implemented (Phase 3 / F3).
+#
+# This workflow is intentionally not configured to run passing placeholder checks.
+# During Phase 3 it will be implemented to run:
+#   1. Checkout & linting (ESLint, TypeScript check, Hadolint)
+#   2. Automated unit & integration tests (Vitest, Supertest)
+#   3. Docker image builds (api, frontend, demo-service)
+#   4. Full-stack Docker Compose startup & bounded readiness wait (<= 120s post-build)
+#   5. HTTP smoke tests through Nginx (scripts/healthcheck.sh)
+#   6. Diagnostic log artifact preservation on failure
+#   7. Disposable container cleanup on always()
+name: ReleaseGuard CI (Pending Phase 3)
