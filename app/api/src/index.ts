@@ -18,6 +18,7 @@ const pingDatabase = async (): Promise<void> => {
 const app = createApp({
   pingDatabase,
   readyTimeoutMs: config.readyTimeoutMs,
+  authStore: prisma,
 });
 
 const server = app.listen(config.port, "0.0.0.0", () => {

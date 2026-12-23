@@ -1,7 +1,6 @@
 # ReleaseGuard — Architecture and Technical Decision Log
 
-> **Status:** All decisions below are **Planned** technical decisions for the MVP (PRD v1.3).  
-> They will be updated to *Accepted* / *Verified* only after implementation and review.
+> **Status:** Each decision below is labelled with its implementation, review, or approval state.
 
 ---
 
@@ -26,6 +25,8 @@
 | D-15 | Minimal `SystemMeta` Prisma model in Phase 1 | Implemented (Phase 1) | Database |
 | D-16 | Final team role distribution (`Bhavdeep-Sai`, `eswars86`, `Yashmieen`) | Accepted | Governance |
 | D-17 | Mandatory 14-step Git workflow, 5 task types & 4-section PR template | Accepted | Workflow |
+| D-18 | PostgreSQL-backed cookie sessions for authentication | Implemented on `feat/auth-apis` — review pending | Security |
+| D-19 | Authentication as a mentor-directed scope addition | Approval unverified | Scope |
 
 ---
 
@@ -112,3 +113,12 @@
 ### D-17: Mandatory Contribution Workflow & Templates (Accepted)
 - **Decision:** Adopt the mentor's 14-step Git workflow in `CONTRIBUTING.md`, restricting task types to `feat`, `chore`, `test`, `fix`, and `docs`, enforcing a concise 4-section PR template (`What changed`, `Why`, `How to test`, `Linked issue`), and adding `.github/ISSUE_TEMPLATE/task.md` and `.gitattributes` (`*.sh text eol=lf`).
 - **Rationale:** Keeps PRs focused, traceable to issues, and free of conflicting line endings or inconsistent formatting.
+
+### D-18: PostgreSQL-Backed Cookie Sessions (Implemented; Review Pending)
+- **Decision:** Use random 256-bit opaque session tokens in an `HttpOnly`, `SameSite=Lax` cookie. Store only SHA-256 token hashes in PostgreSQL, expire sessions after seven days, and enable `Secure` for HTTPS requests. Hash passwords with Node.js `scrypt`; reject cross-origin authentication mutations and rate-limit login attempts.
+- **Rationale:** Server-side invalidation and expiration avoid exposing bearer tokens or password hashes to browser JavaScript.
+
+### D-19: Authentication Scope Approval (Unverified)
+- **Context:** PRD v1.3 lists authentication as future scope (F8), says F8 is outside the current implementation scope, and retains the status *Returned — Revised for resubmission; approval pending*. Issue #4 describes authentication as directed by the faculty mentor.
+- **Decision:** Implement the backend APIs requested by issue #4 as a scope addition, but do not claim formal mentor approval or update the PRD's approval status. No separate mentor approval record was found in the repository or issue comments at implementation time.
+- **Follow-up:** Record mentor approval and coordinate frontend integration before treating authentication as an approved MVP requirement.

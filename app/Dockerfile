@@ -29,6 +29,7 @@ ENV PORT=3000
 COPY --from=prod-deps /app/api/node_modules ./node_modules
 COPY --from=builder /app/api/dist ./dist
 COPY --from=builder /app/api/prisma ./prisma
+COPY api/scripts ./scripts
 COPY --from=builder /app/api/package.json ./package.json
 
 USER node

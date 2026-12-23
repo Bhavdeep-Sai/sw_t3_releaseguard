@@ -5,11 +5,14 @@ import {
   notFoundHandler,
   requestLogger,
 } from "./middleware/errorHandler.js";
+import type { AuthStore } from "./auth/store.js";
+import { createAuthRouter } from "./routes/auth.js";
 import { createHealthRouter } from "./routes/health.js";
 
 export interface CreateAppOptions {
   pingDatabase: DatabasePingFn;
   readyTimeoutMs: number;
+  authStore?: AuthStore | null;
   enableRequestLogging?: boolean;
 }
 
@@ -17,6 +20,7 @@ export function createApp(options: CreateAppOptions): Express {
   const app = express();
 
   app.disable("x-powered-by");
+  app.set("trust proxy", 1);
   app.use(express.json({ limit: "100kb" }));
 
   if (options.enableRequestLogging !== false) {
@@ -30,6 +34,7 @@ export function createApp(options: CreateAppOptions): Express {
       readyTimeoutMs: options.readyTimeoutMs,
     })
   );
+  app.use("/api/auth", createAuthRouter(options.authStore ?? null));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -38,21 +38,24 @@ export function errorHandler(
   res: Response,
   _next: NextFunction
 ): void {
-  const message = err instanceof Error ? err.message : "Unexpected server error";
+  const isInvalidJson =
+    err instanceof SyntaxError && "status" in err && err.status === 400;
   console.error(
     JSON.stringify({
       level: "error",
       service: "releaseguard-api",
       event: "unhandled_error",
-      message,
+      errorName: err instanceof Error ? err.name : "UnknownError",
       timestamp: new Date().toISOString(),
     })
   );
 
-  res.status(500).json({
+  res.status(isInvalidJson ? 400 : 500).json({
     error: {
-      code: "INTERNAL_SERVER_ERROR",
-      message: "An unexpected internal error occurred.",
+      code: isInvalidJson ? "INVALID_JSON" : "INTERNAL_SERVER_ERROR",
+      message: isInvalidJson
+        ? "Request body must contain valid JSON."
+        : "An unexpected internal error occurred.",
     },
     timestamp: new Date().toISOString(),
   });
