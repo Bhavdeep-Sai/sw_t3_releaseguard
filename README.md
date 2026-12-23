@@ -24,7 +24,7 @@ See [docs/PROBLEM_STATEMENT.md](docs/PROBLEM_STATEMENT.md) for the full problem 
 |---|---|---|---|
 | **F1** | One-command Docker Compose deployment, Nginx routing, service readiness and diagnostic logs | Must | **Merged to `main` (PR #2)** — second-person ≤ 5 min fresh-clone rehearsal pending |
 | **F2** | Application health monitoring, status dashboard and incident recording | Must | Pending (Phase 2) |
-| **F3** | GitHub Actions CI, automated tests, image builds and full-stack smoke checks | Must | Pending (Phase 3 — `.github/workflows/ci.yml` is a scaffold) |
+| **F3** | GitHub Actions CI, automated tests, image builds and full-stack smoke checks | Must | **In progress (basic CI foundation in progress; full-stack smoke, failure testing & log retention pending)** |
 | **F4** | PostgreSQL persistence, logical backup and isolated restoration | Must | Pending (Phase 4 — `scripts/backup.sh` and `scripts/restore.sh` are scaffolds) |
 | **F5** | Versioned releases, documented manual rollback and verified recovery | Must | Pending (Phase 5 — `scripts/rollback.sh` is a scaffold) |
 
@@ -40,7 +40,7 @@ See [docs/PROBLEM_STATEMENT.md](docs/PROBLEM_STATEMENT.md) for the full problem 
 | **Backend** | Node.js, Express, TypeScript |
 | **Database** | PostgreSQL, Prisma ORM |
 | **Infrastructure** | Docker, Docker Compose v2, Nginx |
-| **CI/CD & Security** | GitHub Actions (pending Phase 3), Hadolint, Trivy |
+| **CI/CD & Security** | GitHub Actions (basic CI implemented; full-stack pending), Hadolint, Trivy |
 | **Testing** | Vitest, Supertest, Playwright, HTTP smoke tests (`curl`) |
 
 ---
@@ -71,7 +71,7 @@ Only `nginx` publishes a loopback host port. Nginx uses Docker's embedded DNS (`
 │   ├── ISSUE_TEMPLATE/
 │   │   └── task.md                 # Project task issue template
 │   ├── workflows/
-│   │   └── ci.yml                  # Scaffold — CI pipeline (pending Phase 3)
+│   │   └── ci.yml                  # Basic ReleaseGuard CI workflow (F3 foundation)
 │   └── pull_request_template.md    # Mandatory 4-section PR template
 ├── app/
 │   ├── .dockerignore
@@ -180,6 +180,30 @@ Invoke-RestMethod -Uri http://127.0.0.1:8080/api/ready -TimeoutSec 5
 ```
 
 See [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) for log inspection and controlled outage checks.
+
+---
+
+## Continuous Integration (GitHub Actions)
+
+The **ReleaseGuard CI** workflow (`.github/workflows/ci.yml`) runs automatically on:
+- Pull requests targeting `main`
+- Pushes to `main`
+- Manual trigger (`workflow_dispatch`)
+
+### Required Job: `Verify Application`
+1. Installs dependencies deterministically with `npm ci` (Node.js 22).
+2. Backend (`app/api/`): ESLint, Prisma generate + TypeScript build, Vitest + Supertest tests.
+3. Frontend (`app/frontend/`): ESLint, TypeScript check + Vite production build.
+4. Demo service (`app/demo-service/`): TypeScript build.
+5. Docker Compose (`docker-compose.yml`): validates syntax and verifies the exact 5 services using disposable dummy configuration.
+
+*Note: Full-stack Compose startup in CI, smoke tests through Nginx, Hadolint, controlled failure testing, and failure log retention remain pending under issue #11.*
+
+### Viewing Results & Troubleshooting Failed Checks
+1. Open the **Actions** tab on GitHub (or click **Details** on the `Verify Application` check in a pull request).
+2. Expand the failing step to inspect its exact error output.
+3. Reproduce locally inside the matching directory (`app/api`, `app/frontend`, or `app/demo-service`) using `npm run lint`, `npm run build`, or `npm test`, or run `docker compose config --quiet` from the repo root.
+4. Push the fix to the same PR branch so CI re-runs automatically.
 
 ---
 

@@ -33,7 +33,7 @@
 | Feature | Status | Notes |
 |---|---|---|
 | F2 — Monitoring engine, incidents & read-only dashboard | **Pending** | Phase 2 |
-| F3 — GitHub Actions CI, smoke checks & faulty PR test | **Pending** | Phase 3 (`.github/workflows/ci.yml` is a scaffold) |
+| F3 — GitHub Actions CI, smoke checks & faulty PR test | **In Progress (Basic CI only)** | Basic CI workflow (`.github/workflows/ci.yml`, job `Verify Application`) added for issue #11; full-stack Compose startup in CI, Nginx smoke tests, Hadolint, controlled failure testing, and failure log retention remain **Pending**. |
 | F4 — Persistence replacement test, `backup.sh` & `restore.sh` | **Pending** | Phase 4 (scripts exit `1` as scaffolds) |
 | F5 — Versioned faulty release, `rollback.sh` & independent rehearsal | **Pending** | Phase 5 (script exits `1` as scaffold) |
 | Trivy image security scan & Hadolint execution | **Not verified** | Not installed/executed in this environment; planned for CI / Phase 6 |
