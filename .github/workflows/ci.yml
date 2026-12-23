@@ -1,12 +1,95 @@
-# SCAFFOLD ONLY — Not yet implemented (Phase 3 / F3).
-#
-# This workflow is intentionally not configured to run passing placeholder checks.
-# During Phase 3 it will be implemented to run:
-#   1. Checkout & linting (ESLint, TypeScript check, Hadolint)
-#   2. Automated unit & integration tests (Vitest, Supertest)
-#   3. Docker image builds (api, frontend, demo-service)
-#   4. Full-stack Docker Compose startup & bounded readiness wait (<= 120s post-build)
-#   5. HTTP smoke tests through Nginx (scripts/healthcheck.sh)
-#   6. Diagnostic log artifact preservation on failure
-#   7. Disposable container cleanup on always()
-name: ReleaseGuard CI (Pending Phase 3)
+name: ReleaseGuard CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify Application
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            app/api/package-lock.json
+            app/frontend/package-lock.json
+            app/demo-service/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: app/api
+        run: npm ci
+
+      - name: Lint backend
+        working-directory: app/api
+        run: npm run lint
+
+      - name: Build backend (Prisma generate + TypeScript)
+        working-directory: app/api
+        run: npm run build
+
+      - name: Test backend (Vitest + Supertest)
+        working-directory: app/api
+        run: npm test
+
+      - name: Install frontend dependencies
+        working-directory: app/frontend
+        run: npm ci
+
+      - name: Lint frontend
+        working-directory: app/frontend
+        run: npm run lint
+
+      - name: Build frontend (TypeScript + Vite)
+        working-directory: app/frontend
+        run: npm run build
+
+      - name: Install demo-service dependencies
+        working-directory: app/demo-service
+        run: npm ci
+
+      - name: Build demo-service (TypeScript)
+        working-directory: app/demo-service
+        run: npm run build
+
+      - name: Validate Docker Compose configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp .env.example .env
+          printf '%s' 'ci_disposable_dummy_password' > secrets/postgres_password.txt
+          docker compose config --quiet
+          ACTUAL_SERVICES="$(docker compose config --services | sort)"
+          EXPECTED_SERVICES="$(printf '%s\n' api demo-service frontend nginx postgres | sort)"
+          if [[ "${ACTUAL_SERVICES}" != "${EXPECTED_SERVICES}" ]]; then
+            echo "ERROR: Expected exact 5 Compose services, got:" >&2
+            echo "${ACTUAL_SERVICES}" >&2
+            exit 1
+          fi
+          echo "PASS: docker-compose.yml valid with exact 5 services."
+
+      - name: Clean up disposable CI configuration
+        if: always()
+        shell: bash
+        run: |
+          rm -f .env secrets/postgres_password.txt
