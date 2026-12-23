@@ -2,7 +2,7 @@
 
 > **Purpose:** Single coordination reference between Backend (`@eswars86`) and Frontend (`@Yashmieen`).  
 > **Routing:** Externally accessible endpoints are served via Nginx at `http://localhost:8080/api/...` with the `/api/` prefix preserved and forwarded to `api:3000`.  
-> **Status:** Health endpoints reflect `main`; authentication reflects the implementation on `feat/auth-apis`. Frontend integration and PR review remain pending.
+> **Status:** Health and authentication endpoints are implemented on `main`; responsive login and registration pages and the typed frontend client are being delivered on `feat/auth-pages`. End-to-end authentication still depends on deployment with the backend and PostgreSQL.
 
 ---
 
@@ -162,5 +162,6 @@ Password hashes use Node.js `scrypt` with a random salt. The cookie contains a c
 
 - Frontend requests should use same-origin relative URLs and `credentials: "same-origin"` (or `"include"` when required by the client); do not read or store the HttpOnly cookie in JavaScript.
 - The browser supplies the `Origin` header for `POST` requests. Do not proxy authentication requests through a different origin.
-- Backend API implementation is in issue #4. Frontend pages and end-to-end integration are not included in this change.
+- Frontend registration returns a public user but does not create a session; users must sign in after registering.
+- The frontend exposes `/login` and `/register` page components, with a successful-login callback for application-level navigation. Protected routes and global authentication state remain outside this integration boundary.
 - Authentication remains a scope addition relative to PRD v1.3 F8; issue #4 describes it as mentor-directed, but the PRD still records approval as pending and no separate mentor approval record was located. Formal scope approval remains unverified.

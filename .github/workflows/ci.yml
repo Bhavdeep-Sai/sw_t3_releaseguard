@@ -82,6 +82,10 @@ jobs:
         working-directory: app/frontend
         run: npm run lint
 
+      - name: Test frontend authentication pages
+        working-directory: app/frontend
+        run: npm test
+
       - name: Build frontend (TypeScript + Vite)
         working-directory: app/frontend
         run: npm run build
