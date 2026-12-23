@@ -19,6 +19,11 @@
 | D-08 | Operator-controlled manual rollback (no Docker socket in API) | Planned | Reliability / Security |
 | D-09 | Dedicated internal Docker network (`releaseguard-net`) | Planned | Security |
 | D-10 | `docker-compose.yml` as the single root Compose filename | Planned | Repository Standard |
+| D-11 | `POSTGRES_PASSWORD_FILE` Docker secret pattern for local DB auth | Implemented (Phase 1) | Security |
+| D-12 | Docker embedded DNS (`127.0.0.11`) variable-based `proxy_pass` in Nginx | Implemented (Phase 1) | Networking |
+| D-13 | `frontend` uses `nginx:1.27-alpine` on internal port `80` (master root exception) | Implemented (Phase 1) | Container Security |
+| D-14 | `demo-service` healthcheck targets `/live` instead of `/health` | Implemented (Phase 1) | Reliability / Testing |
+| D-15 | Minimal `SystemMeta` Prisma model in Phase 1 | Implemented (Phase 1) | Database |
 
 ---
 
@@ -74,3 +79,23 @@
 - **Decision (Planned):** Use **`docker-compose.yml`** as the single root Docker Compose configuration file and do not create a duplicate `compose.yaml`.
 - **Rationale:** Satisfies the university repository structure requirement without maintaining two drifting Compose files. Functional requirements, service names, ports, routing, and acceptance criteria from PRD v1.3 remain completely unchanged.
 - **Note:** This deviation in filename is recorded here explicitly rather than silently modifying `docs/PRD.md`.
+
+### D-11: `POSTGRES_PASSWORD_FILE` Docker Secret Pattern (Implemented in Phase 1)
+- **Decision:** Mount local gitignored `secrets/postgres_password.txt` as a Docker Compose secret (`/run/secrets/postgres_password`) to both `postgres` and `api`.
+- **Rationale:** Keeps passwords out of `.env` and container environment inspection output, while remaining simple for student teams on Windows PowerShell and Git Bash.
+
+### D-12: Embedded DNS Variable-Based `proxy_pass` in Nginx (Implemented in Phase 1)
+- **Decision:** Configure `resolver 127.0.0.11 valid=10s ipv6=off;` and use variables (`$api_upstream`, `$frontend_upstream`) in `nginx/nginx.conf`.
+- **Rationale:** Nginx normally resolves upstream hostnames only at startup. Variable-based `proxy_pass` ensures Nginx automatically re-resolves the new container IP if `api` or `frontend` is replaced, without restarting Nginx.
+
+### D-13: `frontend` Nginx Port 80 Exception (Implemented in Phase 1)
+- **Decision:** Use `nginx:1.27-alpine` listening on internal port `80` for `app/frontend/Dockerfile` (`api` and `demo-service` run as non-root `node`).
+- **Rationale:** Official Nginx's master process requires root solely to bind privileged port `<1024` (internal port `80`, required by PRD v1.3), while worker processes drop privileges to `nginx`.
+
+### D-14: `demo-service` Healthcheck Targets `/live` (Implemented in Phase 1)
+- **Decision:** Docker Compose healthcheck for `demo-service` probes `/live`, not `/health`.
+- **Rationale:** Allows future controlled faulty release images to return HTTP `503` on `/health` while remaining running and healthy at the container-liveness level for monitoring (F2) and rollback (F5) exercises.
+
+### D-15: Minimal `SystemMeta` Prisma Model (Implemented in Phase 1)
+- **Decision:** Define a minimal `SystemMeta` key/value model in `app/api/prisma/schema.prisma`.
+- **Rationale:** Prisma 6 requires at least one model to generate `@prisma/client`. Monitoring, health check, incident, and release models remain deferred to Phase 2 (F2).
