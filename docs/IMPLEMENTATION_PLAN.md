@@ -484,7 +484,7 @@ Every test layer uses real code and real containers where applicable. **No test 
 | **Yashmieen** | `@Yashmieen` | Frontend & Product Engineer | React, TypeScript and Tailwind frontend; authentication pages (if mentor-approved); monitoring dashboard; incident and recovery interface; frontend and backend integration; responsive design; browser and usability testing; real-world user testing and feedback |
 | **Anubhav** | — | Faculty Mentor | PRD review, scope guidance, milestone evaluation |
 
-> **Scope clarification on authentication:** In ReleaseGuard PRD v1.3 (`docs/PRD.md`), user authentication is recorded as **future scope (F8)**, not a mandatory MVP feature. Any mentor-approved scope change must be formally documented before treating authentication endpoints or pages as mandatory deliverables.
+> **Scope clarification on authentication:** PRD v1.3 (`docs/PRD.md`) records user authentication as **future scope (F8)**. Issue #4 requests implementation as mentor-directed, and the backend APIs are being delivered under that issue; however, no separate mentor approval record was found in the repository or issue comments. Formal approval remains unverified, so this change does not revise the PRD or claim authentication is an approved MVP requirement.
 >
 > **PRD approval note:** `docs/PRD.md` retains its recorded status (*Returned — Revised for resubmission; approval pending*) until formal approval is confirmed.
 

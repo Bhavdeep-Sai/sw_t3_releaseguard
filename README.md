@@ -28,7 +28,7 @@ See [docs/PROBLEM_STATEMENT.md](docs/PROBLEM_STATEMENT.md) for the full problem 
 | **F4** | PostgreSQL persistence, logical backup and isolated restoration | Must | Pending (Phase 4 — `scripts/backup.sh` and `scripts/restore.sh` are scaffolds) |
 | **F5** | Versioned releases, documented manual rollback and verified recovery | Must | Pending (Phase 5 — `scripts/rollback.sh` is a scaffold) |
 
-*Note: Authentication is recorded as future scope in PRD v1.3 and is not part of the mandatory MVP scope unless formally approved by the faculty mentor and documented.*
+*Note: Authentication is recorded as future scope in PRD v1.3. Issue #4 requests mentor-directed backend APIs, but no separate mentor approval record has been located; formal scope approval remains unverified. Frontend authentication and end-to-end integration are still pending.*
 
 ---
 
@@ -162,6 +162,16 @@ docker compose down
 ```
 
 > Never run `docker compose down -v`, `prisma migrate reset`, or `prisma db push --force-reset` during troubleshooting.
+
+### Database migrations
+
+After starting the stack and confirming that the API and PostgreSQL are healthy, apply committed migrations with:
+
+```powershell
+docker compose exec api npm run db:migrate:deploy
+```
+
+The command reads PostgreSQL settings and the mounted password secret inside the API container. It uses `prisma migrate deploy` and does not reset or delete the `pgdata` volume.
 
 ---
 

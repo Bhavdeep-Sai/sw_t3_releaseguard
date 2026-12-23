@@ -1,6 +1,4 @@
-// Prisma configuration for ReleaseGuard API (Phase 1 foundation).
-// Contains only minimal infrastructure metadata so `prisma generate` succeeds.
-// Monitoring, health check, incident, and release models will be added in Phase 2 (F2).
+// Prisma schema for the ReleaseGuard API.
 
 generator client {
   provider = "prisma-client-js"
@@ -17,4 +15,28 @@ model SystemMeta {
   updatedAt DateTime @updatedAt
 
   @@map("system_meta")
+}
+
+model User {
+  id           String    @id @default(cuid())
+  name         String    @db.VarChar(100)
+  email        String    @unique @db.VarChar(320)
+  passwordHash String    @db.VarChar(255)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
+  sessions     Session[]
+
+  @@map("users")
+}
+
+model Session {
+  tokenHash String   @id @db.Char(64)
+  userId    String
+  expiresAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
+  @@map("sessions")
 }
