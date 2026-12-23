@@ -5,7 +5,7 @@
 > **Faculty Mentor:** Anubhav  
 > **Authoritative Source:** ReleaseGuard PRD v1.3 (`docs/PRD.md`, 21 December 2026)  
 > **Build & Delivery Window:** 21 December 2026 – 3 January 2027 (14 calendar days)  
-> **Plan Status:** Initial plan — repository structure organized; implementation has not yet started.
+> **Plan Status:** Phase 1 (F1) merged to `main` (PR #2). Second-person fresh-clone startup rehearsal remains pending. Phases 2–6 not yet started.
 
 ---
 
@@ -475,21 +475,24 @@ Every test layer uses real code and real containers where applicable. **No test 
 
 ## 9. Team Responsibilities
 
-### 9.1 Role Matrix (from PRD v1.3)
+### 9.1 Role Matrix (Final Team Responsibilities)
 
-| Member | Role | Feature Ownership | Core Deliverables |
+| Member | GitHub | Role | Responsibilities |
 |---|---|---|---|
-| **Emparala Bhavdeep Sai** | Team Lead & DevOps Engineer | **F1, F3, F5 lead** | Architecture, Dockerfiles, `docker-compose.yml`, `nginx/nginx.conf`, `demo-service` release versioning, GitHub Actions CI, Trivy scanning, `docs/runbook.md`, final integration. |
-| **Eswar** | Backend & Reliability Engineer | **F2 backend, F4 lead** | Prisma schema & migrations, Express API, allowlist & scheduled monitor, incident engine, PostgreSQL persistence, backup/restore scripts, Vitest/Supertest tests. |
-| **Yashmieen** | Frontend & Product Engineer | **F2 frontend lead** | Dashboard UI, API integration, loading/error/status states, frontend & Playwright tests, real-world pilot coordination & feedback report. |
-| **Anubhav** | Faculty Mentor | Review & guidance | PRD approval, sprint milestone review, final acceptance evaluation. |
+| **Bhavdeep Sai** | `@Bhavdeep-Sai` | Team Lead — System Architecture & DevOps Engineer | System architecture; Docker, Docker Compose and Nginx; GitHub Actions CI; security scanning; release versioning and rollback; full-stack integration; repository management; final deployment and technical verification |
+| **Eswar** | `@eswars86` | Backend & Reliability Engineer | Express and TypeScript backend; PostgreSQL and Prisma; database migrations; authentication endpoints (if mentor-approved); application monitoring engine; incident detection and recovery; backend API integration and testing; database backup and restoration |
+| **Yashmieen** | `@Yashmieen` | Frontend & Product Engineer | React, TypeScript and Tailwind frontend; authentication pages (if mentor-approved); monitoring dashboard; incident and recovery interface; frontend and backend integration; responsive design; browser and usability testing; real-world user testing and feedback |
+| **Anubhav** | — | Faculty Mentor | PRD review, scope guidance, milestone evaluation |
+
+> **Scope clarification on authentication:** In ReleaseGuard PRD v1.3 (`docs/PRD.md`), user authentication is recorded as **future scope (F8)**, not a mandatory MVP feature. Any mentor-approved scope change must be formally documented before treating authentication endpoints or pages as mandatory deliverables.
+>
+> **PRD approval note:** `docs/PRD.md` retains its recorded status (*Returned — Revised for resubmission; approval pending*) until formal approval is confirmed.
 
 ### 9.2 Collaboration & Git Workflow
 
-- Work on feature/fix branches (e.g., `feat/f1-compose-stack`, `feat/f2-monitor-api`, `feat/f2-dashboard`, `feat/f3-ci-pipeline`).
-- Open Pull Requests into `main`; require teammate review before merging.
-- No direct pushes to `main` and no self-merging.
-- Never push, merge, or modify repository settings automatically without explicit permission.
+See [CONTRIBUTING.md](../CONTRIBUTING.md) for the mandatory 14-step workflow, allowed task types (`feat`, `chore`, `test`, `fix`, `docs`), naming conventions, PR template rules, and repository safety rules.
+
+- Never push directly to `main`, never force-push `main`, and never self-merge pull requests.
 - Never delete an existing PostgreSQL volume (`pgdata`) during troubleshooting.
 
 ---

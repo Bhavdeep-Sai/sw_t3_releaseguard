@@ -24,6 +24,8 @@
 | D-13 | `frontend` uses `nginx:1.27-alpine` on internal port `80` (master root exception) | Implemented (Phase 1) | Container Security |
 | D-14 | `demo-service` healthcheck targets `/live` instead of `/health` | Implemented (Phase 1) | Reliability / Testing |
 | D-15 | Minimal `SystemMeta` Prisma model in Phase 1 | Implemented (Phase 1) | Database |
+| D-16 | Final team role distribution (`Bhavdeep-Sai`, `eswars86`, `Yashmieen`) | Accepted | Governance |
+| D-17 | Mandatory 14-step Git workflow, 5 task types & 4-section PR template | Accepted | Workflow |
 
 ---
 
@@ -99,3 +101,14 @@
 ### D-15: Minimal `SystemMeta` Prisma Model (Implemented in Phase 1)
 - **Decision:** Define a minimal `SystemMeta` key/value model in `app/api/prisma/schema.prisma`.
 - **Rationale:** Prisma 6 requires at least one model to generate `@prisma/client`. Monitoring, health check, incident, and release models remain deferred to Phase 2 (F2).
+
+### D-16: Final Team Role Distribution (Accepted)
+- **Decision:** Standardise ownership across DevGuards:
+  - **Bhavdeep Sai (`@Bhavdeep-Sai`)** — Team Lead, System Architecture & DevOps Engineer (architecture, Docker/Compose/Nginx, CI, security scanning, releases/rollback, integration, repo management, final verification).
+  - **Eswar (`@eswars86`)** — Backend & Reliability Engineer (Express/TypeScript backend, PostgreSQL/Prisma, migrations, auth endpoints if mentor-approved, monitoring engine, incident logic, backend testing, backup/restore).
+  - **Yashmieen (`@Yashmieen`)** — Frontend & Product Engineer (React/TypeScript/Tailwind frontend, auth pages if mentor-approved, monitoring dashboard, incident/recovery UI, FE-BE integration, responsive design, browser/usability & pilot testing).
+- **Note:** Authentication remains future scope in PRD v1.3 (F8) until any mentor-approved scope change is formally documented.
+
+### D-17: Mandatory Contribution Workflow & Templates (Accepted)
+- **Decision:** Adopt the mentor's 14-step Git workflow in `CONTRIBUTING.md`, restricting task types to `feat`, `chore`, `test`, `fix`, and `docs`, enforcing a concise 4-section PR template (`What changed`, `Why`, `How to test`, `Linked issue`), and adding `.github/ISSUE_TEMPLATE/task.md` and `.gitattributes` (`*.sh text eol=lf`).
+- **Rationale:** Keeps PRs focused, traceable to issues, and free of conflicting line endings or inconsistent formatting.
