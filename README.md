@@ -202,12 +202,39 @@ The **ReleaseGuard CI** workflow (`.github/workflows/ci.yml`) runs automatically
 
 ### Required Job: `Verify Application`
 1. Installs dependencies deterministically with `npm ci` (Node.js 22).
-2. Backend (`app/api/`): ESLint, Prisma generate + TypeScript build, Vitest + Supertest tests.
+2. Backend (`app/api/`): ESLint, Prisma migrations against an ephemeral PostgreSQL service, Prisma generate + TypeScript build, Vitest + Supertest tests.
 3. Frontend (`app/frontend/`): ESLint, TypeScript check + Vite production build.
 4. Demo service (`app/demo-service/`): TypeScript build.
 5. Docker Compose (`docker-compose.yml`): validates syntax and verifies the exact 5 services using disposable dummy configuration.
 
 *Note: Full-stack Compose startup in CI, smoke tests through Nginx, Hadolint, controlled failure testing, and failure log retention remain pending under issue #11.*
+
+### Running backend authentication tests locally
+
+The authentication integration tests only run against a loopback PostgreSQL database named `releaseguard_auth_test`. They clear user/session rows, so use a disposable container—not the Compose `pgdata` volume:
+
+```powershell
+docker run --rm --detach --name releaseguard-auth-test `
+  --env POSTGRES_DB=releaseguard_auth_test `
+  --env POSTGRES_USER=releaseguard `
+  --env POSTGRES_PASSWORD=ci_disposable_password `
+  --publish 127.0.0.1::5432 `
+  postgres:16.8-alpine
+
+$testDbPort = (docker port releaseguard-auth-test 5432/tcp).Split(':')[-1]
+$env:DATABASE_URL = "postgresql://releaseguard:ci_disposable_password@127.0.0.1:$testDbPort/releaseguard_auth_test?schema=public"
+$env:AUTH_TEST_DATABASE_URL = $env:DATABASE_URL
+Set-Location app\api
+npm run db:migrate:deploy
+npm test
+```
+
+After testing, stop the disposable container and clear the temporary environment variables:
+
+```powershell
+docker stop releaseguard-auth-test
+Remove-Item Env:\DATABASE_URL, Env:\AUTH_TEST_DATABASE_URL
+```
 
 ### Viewing Results & Troubleshooting Failed Checks
 1. Open the **Actions** tab on GitHub (or click **Details** on the `Verify Application` check in a pull request).
