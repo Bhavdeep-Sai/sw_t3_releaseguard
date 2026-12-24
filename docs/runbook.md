@@ -32,6 +32,19 @@
 
 ---
 
+### Second-Person Fresh-Clone Rehearsal Checklist (Target: ≤ 5 Minutes)
+
+To be performed independently by **Eswar (`@eswars86`)** or **Yashmieen (`@Yashmieen`)** on their own machine (do not fabricate results):
+
+1. Clone fresh: `git clone https://github.com/Bhavdeep-Sai/sw_t3_releaseguard.git && cd sw_t3_releaseguard`
+2. Create local config: copy `.env.example` → `.env` and create `secrets/postgres_password.txt`.
+3. Start timer and run: `docker compose up -d --build --wait`
+4. Stop timer once all five services report `healthy` in `docker compose ps`.
+5. Run `scripts/healthcheck.sh` and `scripts/auth-smoke-test.sh` (or PowerShell equivalents).
+6. Record: tester name, machine/OS, start time, elapsed time, `docker compose ps` output, and any friction encountered in `docs/EVIDENCE_CHECKLIST.md`.
+
+---
+
 ## 3. Service Health Verification (F1 — Verified Locally)
 
 - Confirm only `nginx` publishes a loopback host port (`127.0.0.1:8080->80/tcp`) via `docker compose ps`.

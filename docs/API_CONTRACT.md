@@ -2,7 +2,7 @@
 
 > **Purpose:** Single coordination reference between Backend (`@eswars86`) and Frontend (`@Yashmieen`).  
 > **Routing:** Externally accessible endpoints are served via Nginx at `http://localhost:8080/api/...` with the `/api/` prefix preserved and forwarded to `api:3000`.  
-> **Status:** Health and authentication endpoints are implemented on `main`; responsive login and registration pages and the typed frontend client are being delivered on `feat/auth-pages`. End-to-end authentication still depends on deployment with the backend and PostgreSQL.
+> **Status:** Health, authentication backend, frontend pages, and full-stack auth integration (PR #23, PR #24, PR #25) are merged on `main`. Monitoring endpoints (F2) remain planned and ready for team sign-off.
 
 ---
 
@@ -158,10 +158,19 @@ Password hashes use Node.js `scrypt` with a random salt. The cookie contains a c
 | `GET` | `/api/incidents` | List active and resolved incidents | Optional query: `?status=ACTIVE\|RESOLVED` | `{ incidents: [{ id, serviceId, status, openedAt, closedAt, failureCount, triggerError }] }` | `400`, `500` | **Planned (F2 — pending team agreement)** |
 | `GET` | `/api/releases` | List recorded versioned release metadata (read-only F5 reference) | None | `{ releases: [{ id, serviceName, version, imageTag, imageDigest, commitId, expectedVersionResponse, isCompatible, isCurrent, notes, recordedAt }] }` | `500` | **Planned (F5 — pending team agreement)** |
 
+### F2 Monitoring Integration Readiness (Architecture & Contract Notes)
+
+- **Five-service architecture preserved:** The scheduled monitoring loop runs **inside `api`** (every `10s`, `2s` timeout, max `3` concurrent checks, explicit allowlist, redirects rejected). Do **not** add a separate monitoring worker container.
+- **Proposed `GET /api/status` contract** (pending final sign-off between `@eswars86` and `@Yashmieen`):
+  - `services[]`: `id` (string), `name` (string), `url` (string), `currentStatus` (`"Healthy" | "Unhealthy" | "Unknown"`), `consecutiveFailures` (number), `lastCheckedAt` (ISO string \| null), `lastHttpStatus` (number \| null), `lastLatencyMs` (number \| null), `lastError` (string \| null), `activeIncident` (object \| null).
+  - `incidents`: `{ active: [...], recentlyResolved: [...] }` with `id`, `serviceId`, `status` (`"ACTIVE" | "RESOLVED"`), `openedAt`, `closedAt`, `failureCount`, `triggerError`.
+- **Important cookie-path requirement for protected monitoring APIs:** The current `releaseguard_session` cookie is scoped to `Path=/api/auth`. Before protecting `/api/status`, `/api/services`, `/api/incidents`, or `/api/releases` with `createAuthenticationMiddleware`, **widen the cookie path to `Path=/api`** (keeping `HttpOnly; SameSite=Lax`) so the browser sends the session cookie to those endpoints. Keep `/api/health` and `/api/ready` unauthenticated for automated infrastructure checks.
+
 ### Authentication integration notes
 
-- Frontend requests should use same-origin relative URLs and `credentials: "same-origin"` (or `"include"` when required by the client); do not read or store the HttpOnly cookie in JavaScript.
+- Frontend requests use same-origin relative URLs and `credentials: "same-origin"`; do not read or store the HttpOnly cookie in JavaScript.
 - The browser supplies the `Origin` header for `POST` requests. Do not proxy authentication requests through a different origin.
 - Frontend registration returns a public user but does not create a session; users must sign in after registering.
-- The frontend exposes `/login` and `/register` page components, with a successful-login callback for application-level navigation. Protected routes and global authentication state remain outside this integration boundary.
-- Authentication remains a scope addition relative to PRD v1.3 F8; issue #4 describes it as mentor-directed, but the PRD still records approval as pending and no separate mentor approval record was located. Formal scope approval remains unverified.
+- Application-wide session state, loading/error handling, expired-session notice, protected route redirects (`/` ↔ `/login`, `/register`), and logout are implemented in `app/frontend/src/RootApplication.tsx` and `app/frontend/src/App.tsx` (merged in PR #25).
+- Nginx sets `Cache-Control: no-store, no-cache, must-revalidate, private` and `Pragma: no-cache` on `/api/auth/`.
+- Authentication remains a scope addition relative to PRD v1.3 F8; issue #4 describes it as mentor-directed, while the PRD retains its approval-pending status. Formal scope approval documentation remains pending.

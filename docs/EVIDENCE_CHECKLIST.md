@@ -1,7 +1,7 @@
 # ReleaseGuard — Evidence Checklist
 
 > Status legend: **Passed** | **Failed** | **Pending** | **Not verified**  
-> Last updated: 2026-12-24 (Issue #6 authentication integration verified on `feat/auth-integration`)
+> Last updated: 2026-12-24 (Issue #3 F1 verification & PR #25 merge on `test/compose-readiness`)
 
 ---
 
@@ -19,9 +19,9 @@
 | `/api/ready` executes real PostgreSQL `SELECT 1` | **Passed** | Returns `200` (`database: "connected"`) when Postgres is up; `503` (`database: "disconnected"`) when stopped. |
 | `demo-service` responds internally (`releaseguard-demo:good-v1`) | **Passed** | `api` fetched `/live`, `/health`, and `/version` (`1.0.0`) over `releaseguard-net`. |
 | `scripts/healthcheck.sh` passes when healthy & fails when DB down | **Passed** | Git Bash runs returned `baseline_exit=0`, `failure_exit=1`, `recovery_exit=0`; re-verified `exit 0` on 2026-12-24. |
-| Controlled DB failure & recovery verified via logs | **Passed** | Stopping `postgres` logged `connection_failed` (3ms) and `timeout` (2003ms) with HTTP `503`; restarting restored `healthy` and HTTP `200`. |
+| Controlled DB failure & recovery verified via logs & row count | **Passed** | On 2026-12-24: `users` count before outage = **`3`**. After `docker compose stop postgres`: `/api/health` returned `200`, `/api/ready` returned `503` (`disconnected`), `scripts/healthcheck.sh` exited `1`, API logged `readiness_check_failed` (`connection_failed`, 2ms). After `docker compose start postgres`: `postgres` healthy, `scripts/healthcheck.sh` exited `0`, `users` count after recovery = **`3`**, `sw_t3_releaseguard_pgdata` preserved. |
 | No real credentials tracked in Git | **Passed** | `.env` and `secrets/postgres_password.txt` are gitignored; `.env.example` contains placeholders only. |
-| Second-person fresh-clone startup rehearsal (≤ 5 min) | **Pending** | Must be performed and timed by another team member (e.g., Eswar or Yashmieen). |
+| Second-person fresh-clone startup rehearsal (≤ 5 min) | **Pending** | Must be performed and timed independently by Eswar (`@eswars86`) or Yashmieen (`@Yashmieen`) on their own machine using the checklist in `docs/runbook.md`. |
 
 ---
 
