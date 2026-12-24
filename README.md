@@ -28,7 +28,7 @@ See [docs/PROBLEM_STATEMENT.md](docs/PROBLEM_STATEMENT.md) for the full problem 
 | **F4** | PostgreSQL persistence, logical backup and isolated restoration | Must | Pending (Phase 4 — `scripts/backup.sh` and `scripts/restore.sh` are scaffolds) |
 | **F5** | Versioned releases, documented manual rollback and verified recovery | Must | Pending (Phase 5 — `scripts/rollback.sh` is a scaffold) |
 
-*Note: Authentication is recorded as future scope in PRD v1.3. Issue #4 requests mentor-directed backend APIs, but no separate mentor approval record has been located; formal scope approval remains unverified. Frontend authentication and end-to-end integration are still pending.*
+*Note: Authentication is recorded as future scope in PRD v1.3. Issue #4 requests mentor-directed backend APIs, but no separate mentor approval record has been located; formal scope approval remains unverified. Login and registration UI/API client work is in progress under issue #5; deployed end-to-end authentication verification remains pending.*
 
 ---
 
