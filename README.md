@@ -28,7 +28,7 @@ See [docs/PROBLEM_STATEMENT.md](docs/PROBLEM_STATEMENT.md) for the full problem 
 | **F4** | PostgreSQL persistence, logical backup and isolated restoration | Must | Pending (Phase 4 — `scripts/backup.sh` and `scripts/restore.sh` are scaffolds) |
 | **F5** | Versioned releases, documented manual rollback and verified recovery | Must | Pending (Phase 5 — `scripts/rollback.sh` is a scaffold) |
 
-*Note: Authentication is recorded as future scope in PRD v1.3. Issue #4 requests mentor-directed backend APIs, but no separate mentor approval record has been located; formal scope approval remains unverified. Login and registration UI/API client work is in progress under issue #5; deployed end-to-end authentication verification remains pending.*
+*Note: Authentication was added as a mentor-directed integration (issues #4, #5, #6) without altering previously submitted PRD v1.3 (`docs/PRD.md`). Formal PRD scope approval update remains pending documentation. It uses PostgreSQL-backed sessions (`HttpOnly`, `SameSite=Lax` cookie scoped to `/api/auth`), automatic `prisma migrate deploy` on API startup, and Nginx `Cache-Control: no-store` headers for `/api/auth/`.*
 
 ---
 
@@ -151,7 +151,9 @@ docker compose config --services
 docker compose ps
 ```
 
-- **Dashboard:** http://localhost:8080/
+- **Dashboard:** http://localhost:8080/ *(protected — redirects unauthenticated users to `/login`)*
+- **Sign in:** http://localhost:8080/login
+- **Register:** http://localhost:8080/register
 - **API Liveness:** http://localhost:8080/api/health
 - **API Readiness:** http://localhost:8080/api/ready
 
@@ -180,6 +182,7 @@ The command reads PostgreSQL settings and the mounted password secret inside the
 **Git Bash / WSL:**
 ```bash
 bash scripts/healthcheck.sh
+bash scripts/auth-smoke-test.sh
 ```
 
 **Windows PowerShell:**
@@ -202,8 +205,8 @@ The **ReleaseGuard CI** workflow (`.github/workflows/ci.yml`) runs automatically
 
 ### Required Job: `Verify Application`
 1. Installs dependencies deterministically with `npm ci` (Node.js 22).
-2. Backend (`app/api/`): ESLint, Prisma generate + TypeScript build, Vitest + Supertest tests.
-3. Frontend (`app/frontend/`): ESLint, TypeScript check + Vite production build.
+2. Backend (`app/api/`): applies migrations to a disposable PostgreSQL service, runs ESLint, Prisma generate + TypeScript build, Vitest + Supertest tests.
+3. Frontend (`app/frontend/`): ESLint, Vitest component tests, TypeScript check + Vite production build.
 4. Demo service (`app/demo-service/`): TypeScript build.
 5. Docker Compose (`docker-compose.yml`): validates syntax and verifies the exact 5 services using disposable dummy configuration.
 
