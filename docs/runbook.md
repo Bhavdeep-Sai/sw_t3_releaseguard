@@ -35,11 +35,13 @@
 ## 3. Service Health Verification (F1 — Verified Locally)
 
 - Confirm only `nginx` publishes a loopback host port (`127.0.0.1:8080->80/tcp`) via `docker compose ps`.
-- Run `scripts/healthcheck.sh` via Git Bash:
+- Run `scripts/healthcheck.sh` and `scripts/auth-smoke-test.sh` via Git Bash:
   ```bash
   "C:\Program Files\Git\bin\bash.exe" scripts/healthcheck.sh
+  "C:\Program Files\Git\bin\bash.exe" scripts/auth-smoke-test.sh
   ```
-- Expected exit code: `0` when frontend `/`, `/api/health`, and `/api/ready` (`database: "connected"`) all return HTTP `200`.
+- API container startup automatically executes `node scripts/migrate-deploy.mjs` (`prisma migrate deploy`) before starting Express, preserving existing PostgreSQL data in `pgdata`.
+- Expected exit code: `0` when all health/readiness and auth smoke checks pass.
 
 ---
 

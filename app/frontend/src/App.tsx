@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import type { AuthUser } from "./auth/authApi";
 
 interface ApiHealthResponse {
   status?: string;
@@ -52,7 +53,19 @@ async function fetchJsonWithTimeout(url: string, timeoutMs = 4000) {
   }
 }
 
-export default function App() {
+interface AppProps {
+  user?: AuthUser | null;
+  onLogout?: () => Promise<void> | void;
+  isLoggingOut?: boolean;
+  logoutError?: string;
+}
+
+export default function App({
+  user,
+  onLogout,
+  isLoggingOut = false,
+  logoutError = "",
+}: AppProps = {}) {
   const [apiStatus, setApiStatus] = useState<EndpointStatus>(INITIAL_STATUS);
   const [dbStatus, setDbStatus] = useState<EndpointStatus>(INITIAL_STATUS);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -149,6 +162,14 @@ export default function App() {
             <p className="text-sm text-slate-500">Deploy. Monitor. Recover.</p>
           </div>
           <div className="flex items-center gap-3">
+            {user && (
+              <span className="hidden text-xs text-slate-600 sm:inline">
+                Signed in as{" "}
+                <strong className="font-semibold text-slate-900">
+                  {user.name}
+                </strong>
+              </span>
+            )}
             {lastUpdated && (
               <span className="text-xs text-slate-500">
                 Last checked: {lastUpdated}
@@ -162,11 +183,29 @@ export default function App() {
             >
               {isRefreshing ? "Refreshing..." : "Refresh"}
             </button>
+            {onLogout && (
+              <button
+                type="button"
+                onClick={() => void onLogout()}
+                disabled={isLoggingOut}
+                className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isLoggingOut ? "Signing out..." : "Sign out"}
+              </button>
+            )}
           </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-4xl px-6 py-10">
+        {logoutError && (
+          <div
+            role="alert"
+            className="mb-6 rounded-lg border border-rose-200 bg-rose-50 px-5 py-3 text-sm text-rose-800"
+          >
+            {logoutError}
+          </div>
+        )}
         <section className="mb-8 rounded-lg border border-blue-200 bg-blue-50 px-5 py-4 text-sm text-blue-900">
           <strong className="font-semibold">Phase 1 Foundation Status:</strong>{" "}
           Live connectivity checks proxied through Nginx using relative routes{" "}

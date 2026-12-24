@@ -25,6 +25,7 @@
 | D-15 | Minimal `SystemMeta` Prisma model in Phase 1 | Implemented (Phase 1) | Database |
 | D-16 | Final team role distribution (`Bhavdeep-Sai`, `eswars86`, `Yashmieen`) | Accepted | Governance |
 | D-17 | Mandatory 14-step Git workflow, 5 task types & 4-section PR template | Accepted | Workflow |
+| D-18 | Mentor-directed authentication integration, startup `migrate deploy` & Nginx `no-store` | Implemented (Issue #6) | Security / Integration |
 | D-18 | PostgreSQL-backed cookie sessions for authentication | Implemented on `feat/auth-apis` — review pending | Security |
 | D-19 | Authentication as a mentor-directed scope addition | Approval unverified | Scope |
 
@@ -113,6 +114,13 @@
 ### D-17: Mandatory Contribution Workflow & Templates (Accepted)
 - **Decision:** Adopt the mentor's 14-step Git workflow in `CONTRIBUTING.md`, restricting task types to `feat`, `chore`, `test`, `fix`, and `docs`, enforcing a concise 4-section PR template (`What changed`, `Why`, `How to test`, `Linked issue`), and adding `.github/ISSUE_TEMPLATE/task.md` and `.gitattributes` (`*.sh text eol=lf`).
 - **Rationale:** Keeps PRs focused, traceable to issues, and free of conflicting line endings or inconsistent formatting.
+
+### D-18: Authentication Integration & Migration Startup (Implemented — Issue #6)
+- **Decision:** Integrate merged backend auth (PR #23 / #4) and frontend auth pages (PR #24 / #5) as a mentor-directed addition without altering previously submitted PRD v1.3 (`docs/PRD.md`).
+  - `app/Dockerfile` executes `node scripts/migrate-deploy.mjs && exec node dist/index.js` so committed Prisma migrations are applied non-destructively before accepting requests.
+  - `nginx/nginx.conf` defines an explicit `/api/auth/` proxy location with `Cache-Control: no-store, no-cache, must-revalidate, private` and `Pragma: no-cache` headers.
+  - `app/frontend/src/RootApplication.tsx` manages application-wide session state via `GET /api/auth/me`, handles loading and outage retry states, redirects unauthenticated users to `/login`, redirects authenticated users from `/login` & `/register` to `/`, and wires `Sign out` to `POST /api/auth/logout`.
+- **Rationale:** Keeps all 5 Compose services intact (no extra migration container), prevents credential/session caching, and enforces both frontend route guards and backend middleware authentication.
 
 ### D-18: PostgreSQL-Backed Cookie Sessions (Implemented; Review Pending)
 - **Decision:** Use random 256-bit opaque session tokens in an `HttpOnly`, `SameSite=Lax` cookie. Store only SHA-256 token hashes in PostgreSQL, expire sessions after seven days, and enable `Secure` for HTTPS requests. Hash passwords with Node.js `scrypt`; reject cross-origin authentication mutations and rate-limit login attempts.
