@@ -14,6 +14,7 @@
 |---|---|---|---|
 | `GET` | `/api/health` | Process liveness check | **Implemented (Phase 1)** |
 | `GET` | `/api/ready` | Real PostgreSQL readiness check (`SELECT 1` with bounded timeout) | **Implemented (Phase 1)** |
+| `GET` | `/api/status` | Authenticated monitoring dashboard status and incident summary | **Implemented (F2 monitoring)** |
 
 #### `GET /api/health`
 - **Request:** No body or query parameters.
@@ -117,7 +118,7 @@ All successful authentication responses use `{ "data": ... }`. Errors use the sh
 }
 ```
 - **Response (`200 OK`):** `{ "data": { "user": { "id", "name", "email", "createdAt" } } }` and a `Set-Cookie` session header.
-- The cookie is named `releaseguard_session`; it is `HttpOnly`, `SameSite=Lax`, scoped to `/api/auth`, and expires after seven days. The `Secure` attribute is enabled for HTTPS requests.
+- The cookie is named `releaseguard_session`; it is `HttpOnly`, `SameSite=Lax`, scoped to `/api`, and expires after seven days. The `Secure` attribute is enabled for HTTPS requests.
 - Login is limited to 10 attempts per client IP per 15-minute window.
 
 #### `GET /api/auth/me`
@@ -144,15 +145,56 @@ All successful authentication responses use `{ "data": ... }`. Errors use the sh
 
 Password hashes use Node.js `scrypt` with a random salt. The cookie contains a cryptographically random session token; PostgreSQL stores only its SHA-256 hash. Password hashes and session tokens are never included in API responses or request logs.
 
+### 1.4 Monitoring API (`app/api/src/routes/monitoring.ts`)
+
+#### `GET /api/status`
+- **Authentication:** Requires a valid `releaseguard_session` cookie when the API is configured with PostgreSQL. `/api/health` and `/api/ready` remain public for infrastructure checks.
+- **Response (`200 OK`):**
+```json
+{
+  "generatedAt": "2026-12-24T10:00:00.000Z",
+  "pollIntervalSeconds": 10,
+  "timeoutMs": 2000,
+  "summary": {
+    "totalServices": 1,
+    "healthyServices": 1,
+    "unhealthyServices": 0,
+    "unknownServices": 0
+  },
+  "services": [
+    {
+      "id": "cl...",
+      "name": "demo-service",
+      "url": "http://demo-service:8080/health",
+      "currentStatus": "Healthy",
+      "consecutiveFailures": 0,
+      "lastCheckedAt": "2026-12-24T10:00:00.000Z",
+      "lastHttpStatus": 200,
+      "lastLatencyMs": 12,
+      "lastError": null,
+      "activeIncident": null
+    }
+  ],
+  "incidents": {
+    "active": [],
+    "recentlyResolved": []
+  }
+}
+```
+- `currentStatus` is `Unknown` until a result exists and whenever the last check is older than 30 seconds; otherwise it is `Healthy` or `Unhealthy`.
+- Services are seeded from the explicit `MONITOR_ALLOWLIST` configuration (default: `http://demo-service:8080/health`). It accepts at most three canonical HTTP(S) URLs and is not writable through an API. Configured endpoints are checked every 10 seconds with a two-second timeout; redirects are rejected, and connection errors are stored only as sanitized messages.
+- Health results and the service's latest status, response time, and error are persisted in PostgreSQL. The `incidents` arrays and `activeIncident` are empty until incident management is implemented.
+- `503 Service Unavailable` uses the common error envelope with code `MONITORING_UNAVAILABLE` when monitoring is not configured. Unexpected database query failures use the common `500 INTERNAL_SERVER_ERROR` envelope.
+
 ---
 
 ## 2. Planned Endpoints (Not Yet Implemented)
 
-> Final payload fields and query parameters below are **pending team agreement** between Backend (`@eswars86`) and Frontend (`@Yashmieen`) before Phase 2 implementation.
+> The `/api/status` monitoring payload below is implemented. Other planned endpoints and incident fields remain pending.
 
 | Method | Path | Purpose | Request Format | Proposed Response | Error Codes | Status |
 |---|---|---|---|---|---|---|
-| `GET` | `/api/status` | Dashboard overview: summary counts, services, active & recently resolved incidents | None | `{ generatedAt, pollIntervalSeconds, timeoutMs, summary, services[], incidents: { active[], recentlyResolved[] } }` | `500`, `503` | **Planned (F2 — pending team agreement)** |
+| `GET` | `/api/status` | Dashboard overview: summary counts, services, active & recently resolved incidents | Session cookie | `{ generatedAt, pollIntervalSeconds, timeoutMs, summary, services[], incidents: { active[], recentlyResolved[] } }` | `401`, `500`, `503` | **Implemented (F2 monitoring; incident fields pending #9)** |
 | `GET` | `/api/services` | List configured allowlisted services (max 3) | None | `{ services: [{ id, name, url, currentStatus, consecutiveFailures, lastCheckedAt, lastHttpStatus, lastLatencyMs, lastError }] }` | `500` | **Planned (F2 — pending team agreement)** |
 | `GET` | `/api/services/:id/checks` | Recent health check history for a service | Query: `?limit=50` (max `200`) | `{ serviceId, checks: [{ id, checkedAt, status, httpStatus, latencyMs, errorMessage }] }` | `400`, `404`, `500` | **Planned (F2 — pending team agreement)** |
 | `GET` | `/api/incidents` | List active and resolved incidents | Optional query: `?status=ACTIVE\|RESOLVED` | `{ incidents: [{ id, serviceId, status, openedAt, closedAt, failureCount, triggerError }] }` | `400`, `500` | **Planned (F2 — pending team agreement)** |
@@ -161,10 +203,11 @@ Password hashes use Node.js `scrypt` with a random salt. The cookie contains a c
 ### F2 Monitoring Integration Readiness (Architecture & Contract Notes)
 
 - **Five-service architecture preserved:** The scheduled monitoring loop runs **inside `api`** (every `10s`, `2s` timeout, max `3` concurrent checks, explicit allowlist, redirects rejected). Do **not** add a separate monitoring worker container.
-- **Proposed `GET /api/status` contract** (pending final sign-off between `@eswars86` and `@Yashmieen`):
+- **Implemented `GET /api/status` contract** (use this shape for frontend integration with `@Yashmieen`):
   - `services[]`: `id` (string), `name` (string), `url` (string), `currentStatus` (`"Healthy" | "Unhealthy" | "Unknown"`), `consecutiveFailures` (number), `lastCheckedAt` (ISO string \| null), `lastHttpStatus` (number \| null), `lastLatencyMs` (number \| null), `lastError` (string \| null), `activeIncident` (object \| null).
   - `incidents`: `{ active: [...], recentlyResolved: [...] }` with `id`, `serviceId`, `status` (`"ACTIVE" | "RESOLVED"`), `openedAt`, `closedAt`, `failureCount`, `triggerError`.
-- **Important cookie-path requirement for protected monitoring APIs:** The current `releaseguard_session` cookie is scoped to `Path=/api/auth`. Before protecting `/api/status`, `/api/services`, `/api/incidents`, or `/api/releases` with `createAuthenticationMiddleware`, **widen the cookie path to `Path=/api`** (keeping `HttpOnly; SameSite=Lax`) so the browser sends the session cookie to those endpoints. Keep `/api/health` and `/api/ready` unauthenticated for automated infrastructure checks.
+- Incident arrays and `activeIncident` currently remain empty/null until issue #9 is implemented.
+- The `releaseguard_session` cookie is scoped to `Path=/api` (keeping `HttpOnly; SameSite=Lax`) so authenticated monitoring APIs receive it. Keep `/api/health` and `/api/ready` unauthenticated for automated infrastructure checks.
 
 ### Authentication integration notes
 

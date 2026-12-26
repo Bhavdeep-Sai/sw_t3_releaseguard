@@ -9,6 +9,12 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum HealthStatus {
+  Healthy
+  Unhealthy
+  Unknown
+}
+
 model SystemMeta {
   key       String   @id
   value     String
@@ -39,4 +45,37 @@ model Session {
   @@index([userId, expiresAt])
   @@index([expiresAt])
   @@map("sessions")
+}
+
+model MonitoredService {
+  id                  String        @id @default(cuid())
+  name                String        @db.VarChar(100)
+  url                 String        @unique @db.VarChar(2048)
+  isEnabled           Boolean       @default(true)
+  currentStatus       HealthStatus  @default(Unknown)
+  consecutiveFailures Int           @default(0)
+  lastCheckedAt       DateTime?     @db.Timestamptz(3)
+  lastHttpStatus      Int?
+  lastLatencyMs       Int?
+  lastError           String?       @db.VarChar(500)
+  createdAt           DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime      @updatedAt @db.Timestamptz(3)
+  healthChecks        HealthCheck[]
+
+  @@index([isEnabled])
+  @@map("monitored_services")
+}
+
+model HealthCheck {
+  id           String           @id @default(cuid())
+  serviceId    String
+  checkedAt    DateTime         @default(now()) @db.Timestamptz(3)
+  status       HealthStatus
+  httpStatus   Int?
+  latencyMs    Int
+  errorMessage String?          @db.VarChar(500)
+  service      MonitoredService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@index([serviceId, checkedAt])
+  @@map("health_checks")
 }

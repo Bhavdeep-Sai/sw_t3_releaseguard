@@ -1,10 +1,12 @@
 import fs from "node:fs";
+import { getApprovedEndpoints } from "./monitoring/config.js";
 
 export interface AppConfig {
   nodeEnv: string;
   port: number;
   readyTimeoutMs: number;
   databaseUrl: string | undefined;
+  monitorAllowlist: ReturnType<typeof getApprovedEndpoints>;
 }
 
 function readSecretFile(filePath: string): string | undefined {
@@ -57,5 +59,6 @@ export function loadConfig(): AppConfig {
     port: parsePositiveInt(process.env.PORT, 3000),
     readyTimeoutMs: parsePositiveInt(process.env.READY_TIMEOUT_MS, 2000),
     databaseUrl: resolveDatabaseUrl(),
+    monitorAllowlist: getApprovedEndpoints(process.env.MONITOR_ALLOWLIST),
   };
 }

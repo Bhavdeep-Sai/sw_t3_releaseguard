@@ -1,11 +1,16 @@
 import { createApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { disconnectDatabase, getPrismaClient } from "./db.js";
+import { createMonitoringEngine } from "./monitoring/engine.js";
+import { createPrismaMonitoringRepository } from "./monitoring/repository.js";
 
 const config = loadConfig();
 
 const prisma = config.databaseUrl
   ? getPrismaClient(config.databaseUrl)
+  : null;
+const monitoringRepository = prisma
+  ? createPrismaMonitoringRepository(prisma)
   : null;
 
 const pingDatabase = async (): Promise<void> => {
@@ -19,9 +24,15 @@ const app = createApp({
   pingDatabase,
   readyTimeoutMs: config.readyTimeoutMs,
   authStore: prisma,
+  monitoringRepository,
 });
+const monitoringEngine =
+  monitoringRepository
+    ? createMonitoringEngine(monitoringRepository, config.monitorAllowlist)
+    : null;
 
 const server = app.listen(config.port, "0.0.0.0", () => {
+  monitoringEngine?.start();
   console.log(
     JSON.stringify({
       level: "info",
@@ -53,6 +64,7 @@ async function shutdown(signal: string): Promise<void> {
 
   server.close(async () => {
     try {
+      monitoringEngine?.stop();
       await disconnectDatabase();
       console.log(
         JSON.stringify({
