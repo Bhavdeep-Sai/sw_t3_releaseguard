@@ -124,6 +124,7 @@ describeWithDisposableDatabase("Authentication API with disposable PostgreSQL", 
     expect(cookie).toMatch(/^releaseguard_session=[A-Za-z0-9_-]{43}$/);
     expect(response.headers["set-cookie"][0]).toContain("HttpOnly");
     expect(response.headers["set-cookie"][0]).toContain("SameSite=Lax");
+    expect(response.headers["set-cookie"][0]).toContain("Path=/api;");
     const rawToken = cookie.slice(cookie.indexOf("=") + 1);
     const storedSession = await prisma.session.findFirst();
     expect(await prisma.session.count()).toBe(1);
@@ -237,6 +238,7 @@ describeWithDisposableDatabase("Authentication API with disposable PostgreSQL", 
 
     expect(logout.status).toBe(200);
     expect(logout.body.data.loggedOut).toBe(true);
+    expect(logout.headers["set-cookie"][0]).toContain("Path=/api;");
     expect(logout.headers["set-cookie"][0]).toContain("Max-Age=0");
     expect(await prisma.session.count()).toBe(0);
     expect(currentUser.status).toBe(401);

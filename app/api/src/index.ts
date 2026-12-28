@@ -1,11 +1,16 @@
 import { createApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { disconnectDatabase, getPrismaClient } from "./db.js";
+import { createMonitoringEngine } from "./monitoring/engine.js";
+import { createPrismaMonitoringRepository } from "./monitoring/repository.js";
 
 const config = loadConfig();
 
 const prisma = config.databaseUrl
   ? getPrismaClient(config.databaseUrl)
+  : null;
+const monitoringRepository = prisma
+  ? createPrismaMonitoringRepository(prisma)
   : null;
 
 const pingDatabase = async (): Promise<void> => {
@@ -19,9 +24,15 @@ const app = createApp({
   pingDatabase,
   readyTimeoutMs: config.readyTimeoutMs,
   authStore: prisma,
+  monitoringRepository,
 });
+const monitoringEngine =
+  monitoringRepository
+    ? createMonitoringEngine(monitoringRepository, config.monitorAllowlist)
+    : null;
 
 const server = app.listen(config.port, "0.0.0.0", () => {
+  monitoringEngine?.start();
   console.log(
     JSON.stringify({
       level: "info",
@@ -51,9 +62,27 @@ async function shutdown(signal: string): Promise<void> {
     })
   );
 
+  const shutdownTimeout = setTimeout(() => {
+    process.exit(1);
+  }, 5000);
+  shutdownTimeout.unref();
+
+  try {
+    await monitoringEngine?.stop();
+  } catch {
+    console.error(
+      JSON.stringify({
+        level: "error",
+        service: "releaseguard-api",
+        event: "monitoring_shutdown_failed",
+        timestamp: new Date().toISOString(),
+      })
+    );
+  }
   server.close(async () => {
     try {
       await disconnectDatabase();
+      clearTimeout(shutdownTimeout);
       console.log(
         JSON.stringify({
           level: "info",
@@ -67,10 +96,6 @@ async function shutdown(signal: string): Promise<void> {
       process.exit(1);
     }
   });
-
-  setTimeout(() => {
-    process.exit(1);
-  }, 5000).unref();
 }
 
 process.on("SIGTERM", () => void shutdown("SIGTERM"));

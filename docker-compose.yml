@@ -34,6 +34,7 @@ services:
       NODE_ENV: production
       PORT: "3000"
       READY_TIMEOUT_MS: ${READY_TIMEOUT_MS:-2000}
+      MONITOR_ALLOWLIST: ${MONITOR_ALLOWLIST:-http://demo-service:8080/health}
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
       POSTGRES_DB: ${POSTGRES_DB:-releaseguard}

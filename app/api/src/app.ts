@@ -8,11 +8,14 @@ import {
 import type { AuthStore } from "./auth/store.js";
 import { createAuthRouter } from "./routes/auth.js";
 import { createHealthRouter } from "./routes/health.js";
+import type { MonitoringRepository } from "./monitoring/repository.js";
+import { createMonitoringRouter } from "./routes/monitoring.js";
 
 export interface CreateAppOptions {
   pingDatabase: DatabasePingFn;
   readyTimeoutMs: number;
   authStore?: AuthStore | null;
+  monitoringRepository?: MonitoringRepository | null;
   enableRequestLogging?: boolean;
 }
 
@@ -35,6 +38,13 @@ export function createApp(options: CreateAppOptions): Express {
     })
   );
   app.use("/api/auth", createAuthRouter(options.authStore ?? null));
+  app.use(
+    "/api",
+    createMonitoringRouter({
+      repository: options.monitoringRepository ?? null,
+      authStore: options.authStore ?? null,
+    })
+  );
 
   app.use(notFoundHandler);
   app.use(errorHandler);

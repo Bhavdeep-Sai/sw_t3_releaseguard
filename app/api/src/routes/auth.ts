@@ -109,7 +109,7 @@ function setSessionCookie(res: Response, token: string, secure: boolean): void {
   const secureAttribute = secure ? "; Secure" : "";
   res.setHeader(
     "Set-Cookie",
-    `${SESSION_COOKIE_NAME}=${token}; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=${SESSION_TTL_MS / 1000}${secureAttribute}`
+    `${SESSION_COOKIE_NAME}=${token}; Path=/api; HttpOnly; SameSite=Lax; Max-Age=${SESSION_TTL_MS / 1000}${secureAttribute}`
   );
 }
 
@@ -117,7 +117,7 @@ function clearSessionCookie(res: Response, secure: boolean): void {
   const secureAttribute = secure ? "; Secure" : "";
   res.setHeader(
     "Set-Cookie",
-    `${SESSION_COOKIE_NAME}=; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=0${secureAttribute}`
+    `${SESSION_COOKIE_NAME}=; Path=/api; HttpOnly; SameSite=Lax; Max-Age=0${secureAttribute}`
   );
 }
 
