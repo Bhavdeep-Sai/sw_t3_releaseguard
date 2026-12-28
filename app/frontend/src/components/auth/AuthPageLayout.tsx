@@ -38,8 +38,8 @@ export function ReleaseGuardMark({ compact = false }: { compact?: boolean }) {
 
 export function AuthPageLayout({ children }: { children: ReactNode }) {
   return (
-    <main className="auth-page min-h-screen bg-[#f7f8fc] text-slate-900">
-      <section className="auth-showcase relative hidden min-h-screen overflow-hidden bg-[#10172b] px-12 py-10 text-white lg:flex lg:w-[48%] lg:flex-col xl:px-16">
+    <main className="auth-page min-h-screen bg-[#f7f8fc] text-slate-900 lg:flex lg:h-screen lg:overflow-hidden">
+      <section className="auth-showcase relative hidden h-screen overflow-hidden bg-[#10172b] px-10 py-7 text-white lg:flex lg:w-[48%] lg:flex-col xl:px-14">
         <div className="auth-grid absolute inset-0 opacity-30" aria-hidden="true" />
         <div
           className="pointer-events-none absolute -left-44 top-1/4 h-[32rem] w-[32rem] rounded-full bg-indigo-500/20 blur-[100px]"
@@ -54,37 +54,37 @@ export function AuthPageLayout({ children }: { children: ReactNode }) {
           <ReleaseGuardMark compact />
         </div>
 
-        <div className="relative z-10 my-auto max-w-xl py-20">
-          <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-slate-300">
+        <div className="relative z-10 my-auto max-w-xl py-4">
+          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-3 py-1 text-xs font-medium text-slate-300">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_10px_2px_rgba(52,211,153,0.4)]" />
             Confidence for every release
           </div>
-          <h1 className="max-w-lg text-5xl font-semibold leading-[1.12] tracking-[-0.045em] xl:text-[3.55rem]">
+          <h1 className="max-w-lg text-4xl font-semibold leading-[1.1] tracking-[-0.04em] xl:text-[2.75rem]">
             Ship with confidence.
-            <span className="mt-2 block bg-gradient-to-r from-indigo-300 via-sky-200 to-cyan-200 bg-clip-text text-transparent">
+            <span className="mt-1 block bg-gradient-to-r from-indigo-300 via-sky-200 to-cyan-200 bg-clip-text text-transparent">
               Recover with clarity.
             </span>
           </h1>
-          <p className="mt-6 max-w-md text-base leading-7 text-slate-400">
+          <p className="mt-3 max-w-md text-sm leading-6 text-slate-400">
             A clearer view of your deployments, service health, and the next
             right step when something goes wrong.
           </p>
 
-          <div className="mt-12 rounded-2xl border border-white/10 bg-white/[0.045] p-5 shadow-2xl shadow-black/10 backdrop-blur-sm">
-            <div className="flex items-center justify-between border-b border-white/10 pb-4">
+          <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.045] p-4 shadow-2xl shadow-black/10 backdrop-blur-sm">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <div>
-                <p className="text-xs font-medium uppercase tracking-[0.16em] text-slate-500">
+                <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-slate-500">
                   A steadier release cycle
                 </p>
-                <p className="mt-1 text-sm font-medium text-slate-200">
+                <p className="mt-0.5 text-sm font-medium text-slate-200">
                   One clear workflow
                 </p>
               </div>
-              <span className="inline-flex items-center gap-2 rounded-full border border-indigo-300/15 bg-indigo-300/10 px-2.5 py-1 text-xs font-medium text-indigo-200">
+              <span className="inline-flex items-center gap-2 rounded-full border border-indigo-300/15 bg-indigo-300/10 px-2.5 py-0.5 text-[11px] font-medium text-indigo-200">
                 Deploy · Monitor · Recover
               </span>
             </div>
-            <div className="mt-5 space-y-3">
+            <div className="mt-3 space-y-2">
               <WorkflowStep
                 number="01"
                 title="Deploy with a known release"
@@ -103,7 +103,7 @@ export function AuthPageLayout({ children }: { children: ReactNode }) {
             </div>
           </div>
 
-          <div className="mt-7 flex flex-wrap gap-x-6 gap-y-3 text-xs text-slate-400">
+          <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-400">
             <Benefit>Deployment visibility</Benefit>
             <Benefit>Health at a glance</Benefit>
             <Benefit>Recovery guidance</Benefit>
@@ -116,14 +116,14 @@ export function AuthPageLayout({ children }: { children: ReactNode }) {
         </div>
       </section>
 
-      <section className="flex min-h-screen w-full flex-col px-5 py-6 sm:px-8 lg:w-[52%] lg:px-12 xl:px-20">
+      <section className="flex min-h-screen w-full flex-col px-5 py-3 sm:px-8 lg:h-screen lg:min-h-0 lg:w-[52%] lg:overflow-hidden lg:px-12 xl:px-20">
         <div className="flex items-center justify-between lg:hidden">
           <ReleaseGuardMark />
           <span className="text-xs font-medium tracking-wide text-slate-500">
             DEPLOY. MONITOR. RECOVER.
           </span>
         </div>
-        <div className="mx-auto flex w-full max-w-[440px] flex-1 flex-col justify-center py-10">
+        <div className="mx-auto flex w-full max-w-[440px] flex-1 flex-col justify-center py-2">
           {children}
         </div>
         <footer className="mx-auto w-full max-w-[440px] text-center text-xs text-slate-400">
@@ -144,7 +144,7 @@ function WorkflowStep({
   detail: string;
 }) {
   return (
-    <div className="flex items-start gap-3 rounded-xl border border-white/[0.07] bg-black/10 px-3.5 py-3">
+    <div className="flex items-start gap-3 rounded-xl border border-white/[0.07] bg-black/10 px-3 py-2">
       <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-indigo-300/15 bg-indigo-300/10 font-mono text-[10px] font-semibold text-indigo-200">
         {number}
       </span>

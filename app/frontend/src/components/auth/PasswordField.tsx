@@ -24,7 +24,7 @@ export function PasswordField({
 
   return (
     <div>
-      <label htmlFor={id} className="mb-2 block text-sm font-medium text-slate-700">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-slate-700">
         {label}
       </label>
       <div className="relative">
@@ -39,7 +39,7 @@ export function PasswordField({
           aria-describedby={[describedBy, error ? errorId : undefined]
             .filter(Boolean)
             .join(" ") || undefined}
-          className={`auth-input w-full rounded-xl border bg-white px-4 py-3 pr-12 text-sm text-slate-900 shadow-sm shadow-slate-900/[0.02] outline-none transition placeholder:text-slate-400 ${
+          className={`auth-input w-full rounded-xl border bg-white px-4 py-2 pr-12 text-sm text-slate-900 shadow-sm shadow-slate-900/[0.02] outline-none transition placeholder:text-slate-400 ${
             error
               ? "border-rose-300 focus:border-rose-400 focus:ring-4 focus:ring-rose-100"
               : "border-slate-200 hover:border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
