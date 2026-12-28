@@ -212,7 +212,7 @@ The **ReleaseGuard CI** workflow (`.github/workflows/ci.yml`) runs automatically
 
 *Note: Full-stack Compose startup in CI, smoke tests through Nginx, Hadolint, controlled failure testing, and failure log retention remain pending under issue #11.*
 
-### Viewing Results & Troubleshooting Failed Checks
+git pull origin main### Viewing Results & Troubleshooting Failed Checks
 1. Open the **Actions** tab on GitHub (or click **Details** on the `Verify Application` check in a pull request).
 2. Expand the failing step to inspect its exact error output.
 3. Reproduce locally inside the matching directory (`app/api`, `app/frontend`, or `app/demo-service`) using `npm run lint`, `npm run build`, or `npm test`, or run `docker compose config --quiet` from the repo root.

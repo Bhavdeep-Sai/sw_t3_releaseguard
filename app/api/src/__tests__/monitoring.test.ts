@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../app.js";
 import { getApprovedEndpoints } from "../monitoring/config.js";
 import { performHealthCheck } from "../monitoring/check.js";
+import { MonitoringEngine } from "../monitoring/engine.js";
 import type {
   MonitoringRepository,
   MonitoredServiceRecord,
@@ -22,6 +23,8 @@ const monitoredService: MonitoredServiceRecord = {
   lastError: null,
 };
 
+const noIncidents = vi.fn().mockResolvedValue([]);
+
 describe("monitoring configuration and checks", () => {
   it("uses the internal demo health endpoint as the default allowlist", () => {
     expect(approvedEndpoints).toEqual([
@@ -35,6 +38,23 @@ describe("monitoring configuration and checks", () => {
         "http://one.example/health,http://two.example/health,http://three.example/health,http://four.example/health"
       )
     ).toThrow("At most 3 monitoring endpoints are allowed.");
+  });
+
+  it("allows internal endpoints only when explicitly included in the operator allowlist", () => {
+    expect(
+      getApprovedEndpoints("http://127.0.0.1:8080/health")
+    ).toEqual([{ name: "127.0.0.1", url: "http://127.0.0.1:8080/health" }]);
+  });
+
+  it("rejects non-HTTP protocols, credentials, query strings, and fragments", () => {
+    for (const endpoint of [
+      "ftp://service.example/health",
+      "http://user:pass@service.example/health",
+      "http://service.example/health?debug=1",
+      "http://service.example/health#fragment",
+    ]) {
+      expect(() => getApprovedEndpoints(endpoint)).toThrow();
+    }
   });
 
   it("records a successful health check with the HTTP status and latency", async () => {
@@ -145,6 +165,30 @@ describe("monitoring configuration and checks", () => {
       errorMessage: "Redirect rejected",
     });
   });
+
+  it("does not start overlapping monitoring cycles", async () => {
+    let releaseSynchronization!: () => void;
+    const synchronizationGate = new Promise<void>((resolve) => {
+      releaseSynchronization = resolve;
+    });
+    const repository: MonitoringRepository = {
+      synchronizeApprovedServices: vi.fn(async () => {
+        await synchronizationGate;
+        return [];
+      }),
+      listEnabledServices: vi.fn().mockResolvedValue([]),
+      listIncidents: noIncidents,
+      recordCheck: vi.fn(),
+    };
+    const engine = new MonitoringEngine(repository, approvedEndpoints);
+
+    const firstCycle = engine.runCycle();
+    const secondCycle = engine.runCycle();
+    expect(repository.synchronizeApprovedServices).toHaveBeenCalledTimes(1);
+
+    releaseSynchronization();
+    await Promise.all([firstCycle, secondCycle]);
+  });
 });
 
 describe("GET /api/status", () => {
@@ -152,6 +196,7 @@ describe("GET /api/status", () => {
     const repository: MonitoringRepository = {
       synchronizeApprovedServices: vi.fn(),
       listEnabledServices: vi.fn().mockResolvedValue([monitoredService]),
+      listIncidents: noIncidents,
       recordCheck: vi.fn(),
     };
     const app = createApp({
@@ -199,6 +244,7 @@ describe("GET /api/status", () => {
       listEnabledServices: vi.fn().mockResolvedValue([
         { ...monitoredService, lastCheckedAt: new Date(0) },
       ]),
+      listIncidents: noIncidents,
       recordCheck: vi.fn(),
     };
     const app = createApp({
@@ -218,6 +264,7 @@ describe("GET /api/status", () => {
     const repository: MonitoringRepository = {
       synchronizeApprovedServices: vi.fn(),
       listEnabledServices: vi.fn().mockResolvedValue([]),
+      listIncidents: noIncidents,
       recordCheck: vi.fn(),
     };
     const app = createApp({
@@ -240,5 +287,65 @@ describe("GET /api/status", () => {
     expect(response.status).toBe(401);
     expect(response.body.error.code).toBe("UNAUTHENTICATED");
     expect(repository.listEnabledServices).not.toHaveBeenCalled();
+  });
+
+  it("returns persisted active and recently resolved incidents in the status payload", async () => {
+    const activeIncident = {
+      id: "incident-1",
+      serviceId: monitoredService.id,
+      status: "ACTIVE" as const,
+      openedAt: new Date(Date.now() - 10_000),
+      closedAt: null,
+      failureCount: 3,
+      triggerError: "HTTP 503",
+    };
+    const repository: MonitoringRepository = {
+      synchronizeApprovedServices: vi.fn(),
+      listEnabledServices: vi.fn().mockResolvedValue([monitoredService]),
+      listIncidents: vi.fn(
+        async (options?: { status?: "ACTIVE" | "RESOLVED" }) =>
+          options?.status === "ACTIVE" ? [activeIncident] : []
+      ),
+      recordCheck: vi.fn(),
+    };
+    const app = createApp({
+      pingDatabase: vi.fn().mockResolvedValue(undefined),
+      readyTimeoutMs: 500,
+      monitoringRepository: repository,
+      enableRequestLogging: false,
+    });
+
+    const response = await request(app).get("/api/status");
+
+    expect(response.status).toBe(200);
+    expect(response.body.summary.activeIncidents).toBe(1);
+    expect(response.body.services[0].activeIncident).toMatchObject({
+      id: "incident-1",
+      failureCount: 3,
+    });
+    expect(response.body.incidents.active[0]).toMatchObject({
+      status: "ACTIVE",
+      triggerError: "HTTP 503",
+    });
+  });
+
+  it("exposes incident history and validates optional incident status", async () => {
+    const repository: MonitoringRepository = {
+      synchronizeApprovedServices: vi.fn(),
+      listEnabledServices: vi.fn().mockResolvedValue([]),
+      listIncidents: vi.fn().mockResolvedValue([]),
+      recordCheck: vi.fn(),
+    };
+    const app = createApp({
+      pingDatabase: vi.fn().mockResolvedValue(undefined),
+      readyTimeoutMs: 500,
+      monitoringRepository: repository,
+      enableRequestLogging: false,
+    });
+
+    const response = await request(app).get("/api/incidents?status=INVALID");
+
+    expect(response.status).toBe(400);
+    expect(repository.listIncidents).not.toHaveBeenCalled();
   });
 });

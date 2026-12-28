@@ -2,7 +2,7 @@
 
 > **Purpose:** Single coordination reference between Backend (`@eswars86`) and Frontend (`@Yashmieen`).  
 > **Routing:** Externally accessible endpoints are served via Nginx at `http://localhost:8080/api/...` with the `/api/` prefix preserved and forwarded to `api:3000`.  
-> **Status:** Health, authentication backend, frontend pages, and full-stack auth integration (PR #23, PR #24, PR #25) are merged on `main`. Monitoring endpoints (F2) remain planned and ready for team sign-off.
+> **Status:** Health (F1), authentication (PR #23–#25), and monitoring dashboard UI (PR #27) are merged on `main`. Backend monitoring endpoints (F2 — issues #8 & #9) are **finalized here for implementation** matching `app/frontend/src/monitoring/monitoringApi.ts`.
 
 ---
 
@@ -188,8 +188,9 @@ Password hashes use Node.js `scrypt` with a random salt. The cookie contains a c
 
 ---
 
-## 2. Planned Endpoints (Not Yet Implemented)
+## 2. Finalized F2 Monitoring Endpoints (Awaiting Backend Implementation — Issues #8 & #9)
 
+<<<<<<< HEAD
 > The `/api/status` monitoring payload below is implemented. Other planned endpoints and incident fields remain pending.
 
 | Method | Path | Purpose | Request Format | Proposed Response | Error Codes | Status |
@@ -199,15 +200,95 @@ Password hashes use Node.js `scrypt` with a random salt. The cookie contains a c
 | `GET` | `/api/services/:id/checks` | Recent health check history for a service | Query: `?limit=50` (max `200`) | `{ serviceId, checks: [{ id, checkedAt, status, httpStatus, latencyMs, errorMessage }] }` | `400`, `404`, `500` | **Planned (F2 — pending team agreement)** |
 | `GET` | `/api/incidents` | List active and resolved incidents | Optional query: `?status=ACTIVE\|RESOLVED` | `{ incidents: [{ id, serviceId, status, openedAt, closedAt, failureCount, triggerError }] }` | `400`, `500` | **Planned (F2 — pending team agreement)** |
 | `GET` | `/api/releases` | List recorded versioned release metadata (read-only F5 reference) | None | `{ releases: [{ id, serviceName, version, imageTag, imageDigest, commitId, expectedVersionResponse, isCompatible, isCurrent, notes, recordedAt }] }` | `500` | **Planned (F5 — pending team agreement)** |
+=======
+> Contract aligned directly with the merged frontend client in `app/frontend/src/monitoring/monitoringApi.ts` (PR #27).  
+> **Authentication:** All monitoring endpoints below must be protected by `createAuthenticationMiddleware(store)` and return `401` (`UNAUTHENTICATED` / `SESSION_EXPIRED`) without a valid session. Keep `GET /api/health` and `GET /api/ready` unauthenticated.  
+> **Cookie-path fix required in `app/api/src/routes/auth.ts`:** Widen `releaseguard_session` cookie scope from `Path=/api/auth` to **`Path=/api`** (keeping `HttpOnly; SameSite=Lax`) so the browser sends the session cookie to `/api/status` and related endpoints.
 
-### F2 Monitoring Integration Readiness (Architecture & Contract Notes)
+### Endpoint Summary
+>>>>>>> 0e134a157c2d53baf536987f499e95fb3bd90002
 
+| Method | Path | Auth | Purpose | Status |
+|---|---|---|---|---|
+| `GET` | `/api/status` | Required | Dashboard overview consumed by `monitoringApi.ts` | **Contract finalized — Pending (#8, #9)** |
+| `GET` | `/api/services` | Required | List configured allowlisted services (max 3) | **Pending (#8)** |
+| `GET` | `/api/services/:id/checks` | Required | Recent health check history (`?limit=50`, max `200`) | **Pending (#8)** |
+| `GET` | `/api/incidents` | Required | List incidents (optional `?status=ACTIVE\|RESOLVED`) | **Pending (#9)** |
+| `GET` | `/api/releases` | Required | List recorded versioned release metadata (F5 reference) | **Planned (F5)** |
+
+<<<<<<< HEAD
 - **Five-service architecture preserved:** The scheduled monitoring loop runs **inside `api`** (every `10s`, `2s` timeout, max `3` concurrent checks, explicit allowlist, redirects rejected). Do **not** add a separate monitoring worker container.
 - **Implemented `GET /api/status` contract** (use this shape for frontend integration with `@Yashmieen`):
   - `services[]`: `id` (string), `name` (string), `url` (string), `currentStatus` (`"Healthy" | "Unhealthy" | "Unknown"`), `consecutiveFailures` (number), `lastCheckedAt` (ISO string \| null), `lastHttpStatus` (number \| null), `lastLatencyMs` (number \| null), `lastError` (string \| null), `activeIncident` (object \| null).
   - `incidents`: `{ active: [...], recentlyResolved: [...] }` with `id`, `serviceId`, `status` (`"ACTIVE" | "RESOLVED"`), `openedAt`, `closedAt`, `failureCount`, `triggerError`.
 - Incident arrays and `activeIncident` currently remain empty/null until issue #9 is implemented.
 - The `releaseguard_session` cookie is scoped to `Path=/api` (keeping `HttpOnly; SameSite=Lax`) so authenticated monitoring APIs receive it. Keep `/api/health` and `/api/ready` unauthenticated for automated infrastructure checks.
+=======
+### `GET /api/status` (Exact Response Shape)
+
+Standardized `{ "data": ... }` envelope (matching authentication endpoints; `monitoringApi.ts` parses `payload.data` directly):
+
+```json
+{
+  "data": {
+    "generatedAt": "2026-12-28T07:30:10.000Z",
+    "pollIntervalSeconds": 10,
+    "summary": {
+      "totalServices": 1,
+      "healthyServices": 1,
+      "unhealthyServices": 0,
+      "activeIncidents": 0
+    },
+    "services": [
+      {
+        "id": "demo-service",
+        "name": "Demo Service",
+        "currentStatus": "Healthy",
+        "lastCheckedAt": "2026-12-28T07:30:08.120Z",
+        "lastHttpStatus": 200,
+        "lastLatencyMs": 14,
+        "lastError": null,
+        "consecutiveFailures": 0,
+        "activeIncident": null
+      }
+    ],
+    "incidents": {
+      "active": [],
+      "recentlyResolved": []
+    }
+  }
+}
+```
+
+#### Field Rules
+- `services[].currentStatus`: strictly `"Healthy" | "Unhealthy" | "Unknown"`.
+- `incidents.active[]` and `incidents.recentlyResolved[]`:
+  ```json
+  {
+    "id": "inc-uuid",
+    "serviceId": "demo-service",
+    "status": "ACTIVE",
+    "openedAt": "2026-12-28T07:31:00.000Z",
+    "closedAt": null,
+    "failureCount": 3,
+    "triggerError": "HTTP 503 Service Unavailable"
+  }
+  ```
+- `incidents[].status`: strictly `"ACTIVE" | "RESOLVED"`.
+- **Error responses:** Use `{ "error": { "code", "message" }, "timestamp" }` with `401` (`UNAUTHENTICATED` / `SESSION_EXPIRED`), `500` (`INTERNAL_SERVER_ERROR`), or `503` (`MONITORING_UNAVAILABLE`). Never leak credentials, connection strings, or raw stack traces.
+- **Note on frontend summary:** `App.tsx` currently renders `Total services`, `Healthy`, `Unhealthy`, and `Active incidents` cards (from `summary.totalServices`, `summary.healthyServices`, `summary.unhealthyServices`, `summary.activeIncidents`).
+
+### Security & SSRF Requirements (Endpoint Allowlist)
+
+- **Five-service architecture preserved:** The scheduled monitoring loop runs **inside `api`** (`10s` interval, `2s` timeout, max `3` concurrent checks). Do **not** add a separate monitoring worker container.
+- **Explicit operator allowlist only:** Configure via `MONITOR_ALLOWLIST` (comma-separated, max **3** approved HTTP endpoints; initial target: `http://demo-service:8080/health`).
+- **Strict validation before every check:**
+  - Allow only `http:` and `https:` schemes.
+  - Reject embedded credentials (`user:pass@`), malformed URLs, and any URL not matching an allowlist entry's exact origin + path.
+  - Reject **all HTTP redirects** (`redirect: "error"`).
+  - Do not accept arbitrary user-supplied URLs via API requests.
+- **Sanitized errors:** Store only concise summaries (e.g., `"Request timed out after 2000ms"`, `"HTTP 503"`, `"Redirect rejected"`, `"Connection refused"`).
+>>>>>>> 0e134a157c2d53baf536987f499e95fb3bd90002
 
 ### Authentication integration notes
 

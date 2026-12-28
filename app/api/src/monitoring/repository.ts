@@ -3,6 +3,7 @@ import type { ApprovedEndpoint } from "./config.js";
 import type { HealthCheckResult } from "./check.js";
 
 export type ServiceStatus = "Healthy" | "Unhealthy" | "Unknown";
+export type IncidentStatus = "ACTIVE" | "RESOLVED";
 
 export interface MonitoredServiceRecord {
   id: string;
@@ -17,11 +18,25 @@ export interface MonitoredServiceRecord {
   lastError: string | null;
 }
 
+export interface IncidentRecord {
+  id: string;
+  serviceId: string;
+  status: IncidentStatus;
+  openedAt: Date;
+  closedAt: Date | null;
+  failureCount: number;
+  triggerError: string | null;
+}
+
 export interface MonitoringRepository {
   synchronizeApprovedServices(
     endpoints: readonly ApprovedEndpoint[]
   ): Promise<MonitoredServiceRecord[]>;
   listEnabledServices(): Promise<MonitoredServiceRecord[]>;
+  listIncidents(options?: {
+    status?: IncidentStatus;
+    limit?: number;
+  }): Promise<IncidentRecord[]>;
   recordCheck(serviceId: string, result: HealthCheckResult): Promise<void>;
 }
 
@@ -69,8 +84,19 @@ export function createPrismaMonitoringRepository(
       });
     },
 
+    listIncidents(options = {}) {
+      return prisma.incident.findMany({
+        where: options.status ? { status: options.status } : undefined,
+        orderBy: { openedAt: "desc" },
+        take: options.limit ?? 100,
+      });
+    },
+
     async recordCheck(serviceId, result) {
       await prisma.$transaction(async (transaction) => {
+        await transaction.$queryRaw`
+          SELECT "id" FROM "monitored_services" WHERE "id" = ${serviceId} FOR UPDATE
+        `;
         const service = await transaction.monitoredService.findUnique({
           where: { id: serviceId },
           select: { consecutiveFailures: true },
@@ -90,12 +116,42 @@ export function createPrismaMonitoringRepository(
           },
         });
 
+        const activeIncident = await transaction.incident.findFirst({
+          where: { serviceId, status: "ACTIVE" },
+        });
+        const consecutiveFailures =
+          result.status === "Healthy" ? 0 : service.consecutiveFailures + 1;
+
+        if (result.status === "Healthy") {
+          if (activeIncident) {
+            await transaction.incident.update({
+              where: { id: activeIncident.id },
+              data: { status: "RESOLVED", closedAt: result.checkedAt },
+            });
+          }
+        } else if (consecutiveFailures >= 3) {
+          if (activeIncident) {
+            await transaction.incident.update({
+              where: { id: activeIncident.id },
+              data: { failureCount: consecutiveFailures },
+            });
+          } else {
+            await transaction.incident.create({
+              data: {
+                serviceId,
+                openedAt: result.checkedAt,
+                failureCount: consecutiveFailures,
+                triggerError: result.errorMessage,
+              },
+            });
+          }
+        }
+
         await transaction.monitoredService.update({
           where: { id: serviceId },
           data: {
             currentStatus: result.status,
-            consecutiveFailures:
-              result.status === "Healthy" ? 0 : service.consecutiveFailures + 1,
+            consecutiveFailures,
             lastCheckedAt: result.checkedAt,
             lastHttpStatus: result.httpStatus,
             lastLatencyMs: result.latencyMs,

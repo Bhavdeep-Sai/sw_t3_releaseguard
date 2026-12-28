@@ -10,7 +10,7 @@ export const MONITOR_TIMEOUT_MS = 2_000;
 
 export class MonitoringEngine {
   private readonly inFlightServices = new Set<string>();
-  private cycleRunning = false;
+  private activeCycle: Promise<void> | null = null;
   private timer: NodeJS.Timeout | null = null;
 
   constructor(
@@ -25,42 +25,46 @@ export class MonitoringEngine {
     this.timer = setInterval(() => this.scheduleCycle(), MONITOR_INTERVAL_MS);
   }
 
-  stop(): void {
+  async stop(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    await this.activeCycle;
   }
 
   async runCycle(): Promise<void> {
-    if (this.cycleRunning) return;
+    if (this.activeCycle) return this.activeCycle;
+    const cycle = this.executeCycle();
+    const trackedCycle = cycle.finally(() => {
+      this.activeCycle = null;
+    });
+    this.activeCycle = trackedCycle;
+    return trackedCycle;
+  }
 
-    this.cycleRunning = true;
-    try {
-      const services = await this.repository.synchronizeApprovedServices(
-        this.approvedEndpoints.slice(0, MAX_APPROVED_ENDPOINTS)
-      );
-      const results = await Promise.allSettled(
-        services
-          .slice(0, MAX_APPROVED_ENDPOINTS)
-          .map((service) => this.checkService(service))
-      );
-      for (const result of results) {
-        if (result.status === "rejected") {
-          console.error(
-            JSON.stringify({
-              level: "error",
-              service: "releaseguard-api",
-              event: "monitoring_check_persistence_failed",
-              errorName:
-                result.reason instanceof Error
-                  ? result.reason.name
-                  : "UnknownError",
-              timestamp: new Date().toISOString(),
-            })
-          );
-        }
+  private async executeCycle(): Promise<void> {
+    const services = await this.repository.synchronizeApprovedServices(
+      this.approvedEndpoints.slice(0, MAX_APPROVED_ENDPOINTS)
+    );
+    const results = await Promise.allSettled(
+      services
+        .slice(0, MAX_APPROVED_ENDPOINTS)
+        .map((service) => this.checkService(service))
+    );
+    for (const result of results) {
+      if (result.status === "rejected") {
+        console.error(
+          JSON.stringify({
+            level: "error",
+            service: "releaseguard-api",
+            event: "monitoring_check_persistence_failed",
+            errorName:
+              result.reason instanceof Error
+                ? result.reason.name
+                : "UnknownError",
+            timestamp: new Date().toISOString(),
+          })
+        );
       }
-    } finally {
-      this.cycleRunning = false;
     }
   }
 

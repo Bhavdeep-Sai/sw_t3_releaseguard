@@ -62,10 +62,27 @@ async function shutdown(signal: string): Promise<void> {
     })
   );
 
+  const shutdownTimeout = setTimeout(() => {
+    process.exit(1);
+  }, 5000);
+  shutdownTimeout.unref();
+
+  try {
+    await monitoringEngine?.stop();
+  } catch {
+    console.error(
+      JSON.stringify({
+        level: "error",
+        service: "releaseguard-api",
+        event: "monitoring_shutdown_failed",
+        timestamp: new Date().toISOString(),
+      })
+    );
+  }
   server.close(async () => {
     try {
-      monitoringEngine?.stop();
       await disconnectDatabase();
+      clearTimeout(shutdownTimeout);
       console.log(
         JSON.stringify({
           level: "info",
@@ -79,10 +96,6 @@ async function shutdown(signal: string): Promise<void> {
       process.exit(1);
     }
   });
-
-  setTimeout(() => {
-    process.exit(1);
-  }, 5000).unref();
 }
 
 process.on("SIGTERM", () => void shutdown("SIGTERM"));

@@ -15,6 +15,11 @@ enum HealthStatus {
   Unknown
 }
 
+enum IncidentState {
+  ACTIVE
+  RESOLVED
+}
+
 model SystemMeta {
   key       String   @id
   value     String
@@ -61,6 +66,7 @@ model MonitoredService {
   createdAt           DateTime      @default(now()) @db.Timestamptz(3)
   updatedAt           DateTime      @updatedAt @db.Timestamptz(3)
   healthChecks        HealthCheck[]
+  incidents           Incident[]
 
   @@index([isEnabled])
   @@map("monitored_services")
@@ -78,4 +84,18 @@ model HealthCheck {
 
   @@index([serviceId, checkedAt])
   @@map("health_checks")
+}
+
+model Incident {
+  id           String           @id @default(cuid())
+  serviceId    String
+  status       IncidentState    @default(ACTIVE)
+  openedAt     DateTime         @default(now()) @db.Timestamptz(3)
+  closedAt     DateTime?        @db.Timestamptz(3)
+  failureCount Int
+  triggerError String?          @db.VarChar(500)
+  service      MonitoredService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@index([serviceId, status, openedAt])
+  @@map("incidents")
 }

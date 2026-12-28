@@ -6,6 +6,7 @@ import {
   MONITOR_TIMEOUT_MS,
 } from "../monitoring/engine.js";
 import type {
+  IncidentRecord,
   MonitoringRepository,
   MonitoredServiceRecord,
   ServiceStatus,
@@ -36,6 +37,18 @@ function unavailable(res: Parameters<RequestHandler>[1]): void {
   });
 }
 
+function formatIncident(incident: IncidentRecord) {
+  return {
+    id: incident.id,
+    serviceId: incident.serviceId,
+    status: incident.status,
+    openedAt: incident.openedAt.toISOString(),
+    closedAt: incident.closedAt?.toISOString() ?? null,
+    failureCount: incident.failureCount,
+    triggerError: incident.triggerError,
+  };
+}
+
 export function createMonitoringRouter(options: {
   repository: MonitoringRepository | null;
   authStore: AuthStore | null;
@@ -51,10 +64,19 @@ export function createMonitoringRouter(options: {
       return;
     }
 
-    void options.repository
-      .listEnabledServices()
-      .then((services) => {
+    void Promise.all([
+      options.repository.listEnabledServices(),
+      options.repository.listIncidents({ status: "ACTIVE" }),
+      options.repository.listIncidents({ status: "RESOLVED", limit: 20 }),
+    ])
+      .then(([services, activeIncidents, recentlyResolved]) => {
         const now = Date.now();
+        const activeByService = new Map(
+          activeIncidents.map((incident) => [
+            incident.serviceId,
+            formatIncident(incident),
+          ])
+        );
         const responseServices = services.map((service) => ({
           id: service.id,
           name: service.name,
@@ -65,8 +87,10 @@ export function createMonitoringRouter(options: {
           lastHttpStatus: service.lastHttpStatus,
           lastLatencyMs: service.lastLatencyMs,
           lastError: service.lastError,
-          activeIncident: null,
+          activeIncident: activeByService.get(service.id) ?? null,
         }));
+        const formattedActiveIncidents = activeIncidents.map(formatIncident);
+        const formattedRecentlyResolved = recentlyResolved.map(formatIncident);
         const summary = {
           totalServices: responseServices.length,
           healthyServices: responseServices.filter(
@@ -78,6 +102,7 @@ export function createMonitoringRouter(options: {
           unknownServices: responseServices.filter(
             (service) => service.currentStatus === "Unknown"
           ).length,
+          activeIncidents: formattedActiveIncidents.length,
         };
 
         res.status(200).json({
@@ -86,16 +111,55 @@ export function createMonitoringRouter(options: {
           timeoutMs: MONITOR_TIMEOUT_MS,
           summary,
           services: responseServices,
-          incidents: { active: [], recentlyResolved: [] },
+          incidents: {
+            active: formattedActiveIncidents,
+            recentlyResolved: formattedRecentlyResolved,
+          },
         });
+      })
+      .catch(next);
+  };
+
+  const getIncidents: RequestHandler = (req, res, next) => {
+    if (!options.repository) {
+      unavailable(res);
+      return;
+    }
+
+    const requestedStatus = req.query.status;
+    if (
+      requestedStatus !== undefined &&
+      requestedStatus !== "ACTIVE" &&
+      requestedStatus !== "RESOLVED"
+    ) {
+      res.status(400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Incident status must be ACTIVE or RESOLVED.",
+        },
+        timestamp: new Date().toISOString(),
+      });
+      return;
+    }
+
+    const status =
+      requestedStatus === "ACTIVE" || requestedStatus === "RESOLVED"
+        ? requestedStatus
+        : undefined;
+    void options.repository
+      .listIncidents({ status, limit: 100 })
+      .then((incidents) => {
+        res.status(200).json({ incidents: incidents.map(formatIncident) });
       })
       .catch(next);
   };
 
   if (authentication) {
     router.get("/status", authentication, getStatus);
+    router.get("/incidents", authentication, getIncidents);
   } else {
     router.get("/status", getStatus);
+    router.get("/incidents", getIncidents);
   }
 
   return router;
