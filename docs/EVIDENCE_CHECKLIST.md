@@ -1,7 +1,7 @@
 # ReleaseGuard — Evidence Checklist
 
 > Status legend: **Passed** | **Failed** | **Pending** | **Not verified**  
-> Last updated: 2026-12-24 (Issue #3 F1 verification & PR #25 merge on `test/compose-readiness`)
+> Last updated: 2026-12-28 (PR #27 dashboard review, F2 API contract finalized, F3 CI gap audit)
 
 ---
 
@@ -44,8 +44,8 @@
 
 | Feature | Status | Notes |
 |---|---|---|
-| F2 — Monitoring engine, incidents & read-only dashboard | **Pending** | Phase 2 |
-| F3 — GitHub Actions CI, smoke checks & faulty PR test | **In Progress (Basic CI + auth DB tests)** | Full-stack Compose startup in CI, Nginx smoke tests, Hadolint, controlled failure testing, and failure log retention remain **Pending**. |
+| F2 — Monitoring engine, incidents & dashboard | **In Progress (Dashboard merged; backend pending)** | Frontend dashboard merged in **PR #27** (Issue #10 closed). `docs/API_CONTRACT.md` finalized against `app/frontend/src/monitoring/monitoringApi.ts`. Backend issues **#8** (monitoring models/scheduler/API) and **#9** (incident detection/recovery) remain **Pending** (cookie path must widen from `/api/auth` to `/api`). |
+| F3 — GitHub Actions CI, smoke checks & faulty PR test | **In Progress (Basic CI + auth DB tests)** | Passing today: checkout, Node 22, `npm ci`, disposable Postgres + migrations, backend lint/build/test, frontend lint/test/build, demo-service build, `docker compose config`. **Missing F3 items (Issue #11):** Hadolint step, `docker compose build`, full 5-service Compose startup & bounded readiness wait (≤120s), Nginx smoke tests (`healthcheck.sh` + `auth-smoke-test.sh`), failure log artifact upload (`if: failure()`), container cleanup (`if: always()`), and deliberately faulty PR test. |
 | F4 — Persistence replacement test, `backup.sh` & `restore.sh` | **Pending** | Phase 4 (scripts exit `1` as scaffolds) |
 | F5 — Versioned faulty release, `rollback.sh` & independent rehearsal | **Pending** | Phase 5 (script exits `1` as scaffold) |
 | Trivy image security scan & Hadolint execution | **Not verified** | Not installed/executed in this environment; planned for CI / Phase 6 |
