@@ -92,21 +92,21 @@ export function RegisterPage() {
 
   return (
     <AuthPageLayout>
-      <div className="mb-7">
-        <p className="mb-3 text-sm font-semibold text-indigo-600">
+      <div className="mb-4">
+        <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-indigo-600">
           Start with clarity
         </p>
-        <h2 className="text-3xl font-semibold tracking-[-0.035em] text-slate-950">
+        <h2 className="text-2xl font-semibold tracking-[-0.035em] text-slate-950">
           Create your account
         </h2>
-        <p className="mt-2 text-sm leading-6 text-slate-500">
+        <p className="mt-1 text-sm leading-5 text-slate-500">
           A better view of every release starts here.
         </p>
       </div>
 
       <form onSubmit={(event) => void handleSubmit(event)} noValidate>
         {formError && <FormAlert message={formError} />}
-        <div className="space-y-4">
+        <div className="space-y-2.5">
           <TextField
             id="register-name"
             label="Full name"
@@ -137,7 +137,7 @@ export function RegisterPage() {
             describedBy="password-guidance"
             error={errors.password}
           />
-          <p id="password-guidance" className="-mt-2 text-xs leading-5 text-slate-500">
+          <p id="password-guidance" className="-mt-1 text-xs leading-4 text-slate-500">
             Use at least 12 characters. Avoid reusing a password from another
             account.
           </p>
@@ -154,7 +154,7 @@ export function RegisterPage() {
         <button
           type="submit"
           disabled={isSubmitting}
-          className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/15 transition hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-200 disabled:cursor-not-allowed disabled:opacity-65"
+          className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/15 transition hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-200 disabled:cursor-not-allowed disabled:opacity-65"
         >
           {isSubmitting && <Spinner />}
           {isSubmitting ? "Creating account..." : "Create account"}
@@ -162,7 +162,7 @@ export function RegisterPage() {
         </button>
       </form>
 
-      <p className="mt-6 text-center text-sm text-slate-500">
+      <p className="mt-4 text-center text-sm text-slate-500">
         Already have an account?{" "}
         <a
           href="/login"
@@ -171,7 +171,7 @@ export function RegisterPage() {
           Sign in
         </a>
       </p>
-      <p className="mt-7 text-center text-xs leading-5 text-slate-400">
+      <p className="mt-3 text-center text-xs leading-4 text-slate-400">
         Creating an account does not sign you in automatically. You&apos;ll sign
         in securely after registration.
       </p>
@@ -203,7 +203,7 @@ function TextField({
   const errorId = `${id}-error`;
   return (
     <div>
-      <label htmlFor={id} className="mb-2 block text-sm font-medium text-slate-700">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-slate-700">
         {label}
       </label>
       <input
@@ -220,7 +220,7 @@ function TextField({
         aria-invalid={Boolean(error)}
         aria-describedby={error ? errorId : undefined}
         placeholder={placeholder}
-        className={`auth-input w-full rounded-xl border bg-white px-4 py-3 text-sm text-slate-900 shadow-sm shadow-slate-900/[0.02] outline-none transition placeholder:text-slate-400 ${
+        className={`auth-input w-full rounded-xl border bg-white px-4 py-2 text-sm text-slate-900 shadow-sm shadow-slate-900/[0.02] outline-none transition placeholder:text-slate-400 ${
           error
             ? "border-rose-300 focus:border-rose-400 focus:ring-4 focus:ring-rose-100"
             : "border-slate-200 hover:border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
