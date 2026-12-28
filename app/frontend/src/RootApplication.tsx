@@ -111,6 +111,13 @@ export default function RootApplication() {
     }
   }, [syncRoute]);
 
+  const handleSessionExpired = useCallback(() => {
+    setUser(null);
+    setAuthStatus("unauthenticated");
+    setAuthNotice("Your session expired. Please sign in again.");
+    syncRoute("/login", true);
+  }, [syncRoute]);
+
   if (authStatus === "loading") {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 px-6 text-slate-700">
@@ -171,6 +178,7 @@ export default function RootApplication() {
       onLogout={handleLogout}
       isLoggingOut={isLoggingOut}
       logoutError={authError}
+      onSessionExpired={handleSessionExpired}
     />
   );
 }

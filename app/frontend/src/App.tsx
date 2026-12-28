@@ -1,63 +1,20 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { AuthUser } from "./auth/authApi";
-
-interface ApiHealthResponse {
-  status?: string;
-  service?: string;
-  timestamp?: string;
-}
-
-interface ApiReadyResponse {
-  status?: string;
-  database?: string;
-  timestamp?: string;
-}
-
-type CheckState = "loading" | "ok" | "error";
-
-interface EndpointStatus {
-  state: CheckState;
-  httpStatus: number | null;
-  label: string;
-  detail: string;
-  timestamp: string | null;
-}
-
-const INITIAL_STATUS: EndpointStatus = {
-  state: "loading",
-  httpStatus: null,
-  label: "Checking...",
-  detail: "Waiting for response from backend.",
-  timestamp: null,
-};
-
-async function fetchJsonWithTimeout(url: string, timeoutMs = 4000) {
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const response = await fetch(url, {
-      cache: "no-store",
-      headers: { Accept: "application/json" },
-      signal: controller.signal,
-    });
-    const text = await response.text();
-    let json: Record<string, unknown> | null = null;
-    try {
-      json = text ? (JSON.parse(text) as Record<string, unknown>) : null;
-    } catch {
-      json = null;
-    }
-    return { response, json };
-  } finally {
-    window.clearTimeout(timer);
-  }
-}
+import { IncidentTable } from "./components/monitoring/IncidentTable";
+import { ServiceStatusTable } from "./components/monitoring/ServiceStatusTable";
+import { SummaryCard } from "./components/monitoring/SummaryCard";
+import {
+  fetchMonitoringStatus,
+  MonitoringApiError,
+  type MonitoringStatus,
+} from "./monitoring/monitoringApi";
 
 interface AppProps {
   user?: AuthUser | null;
   onLogout?: () => Promise<void> | void;
   isLoggingOut?: boolean;
   logoutError?: string;
+  onSessionExpired?: () => void;
 }
 
 export default function App({
@@ -65,103 +22,77 @@ export default function App({
   onLogout,
   isLoggingOut = false,
   logoutError = "",
+  onSessionExpired,
 }: AppProps = {}) {
-  const [apiStatus, setApiStatus] = useState<EndpointStatus>(INITIAL_STATUS);
-  const [dbStatus, setDbStatus] = useState<EndpointStatus>(INITIAL_STATUS);
+  const [status, setStatus] = useState<MonitoringStatus | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [requestError, setRequestError] = useState("");
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const requestInFlight = useRef(false);
+  const controllerRef = useRef<AbortController | null>(null);
 
-  const checkStackStatus = useCallback(async () => {
+  const refreshStatus = useCallback(async () => {
+    if (requestInFlight.current) return;
+    requestInFlight.current = true;
     setIsRefreshing(true);
+    const controller = new AbortController();
+    controllerRef.current = controller;
 
-    // Check backend API liveness via relative /api/health
-    const apiPromise = fetchJsonWithTimeout("/api/health")
-      .then(({ response, json }) => {
-        const data = json as ApiHealthResponse | null;
-        if (response.ok && data?.status === "healthy") {
-          setApiStatus({
-            state: "ok",
-            httpStatus: response.status,
-            label: "Connected",
-            detail: `Service ${data.service ?? "releaseguard-api"} responded normally.`,
-            timestamp: typeof data.timestamp === "string" ? data.timestamp : null,
-          });
-        } else {
-          setApiStatus({
-            state: "error",
-            httpStatus: response.status,
-            label: "Unhealthy",
-            detail: `Unexpected response from /api/health (HTTP ${response.status}).`,
-            timestamp: typeof data?.timestamp === "string" ? data.timestamp : null,
-          });
-        }
-      })
-      .catch(() => {
-        setApiStatus({
-          state: "error",
-          httpStatus: null,
-          label: "Unreachable",
-          detail: "Could not reach backend API via /api/health.",
-          timestamp: null,
-        });
-      });
-
-    // Check PostgreSQL readiness via relative /api/ready
-    const dbPromise = fetchJsonWithTimeout("/api/ready")
-      .then(({ response, json }) => {
-        const data = json as ApiReadyResponse | null;
-        if (response.ok && data?.status === "ready" && data?.database === "connected") {
-          setDbStatus({
-            state: "ok",
-            httpStatus: response.status,
-            label: "Ready",
-            detail: "PostgreSQL connectivity check (SELECT 1) succeeded.",
-            timestamp: typeof data.timestamp === "string" ? data.timestamp : null,
-          });
-        } else {
-          setDbStatus({
-            state: "error",
-            httpStatus: response.status,
-            label: "Not Ready",
-            detail: `Database reported ${data?.database ?? "disconnected"} (HTTP ${response.status}).`,
-            timestamp: typeof data?.timestamp === "string" ? data.timestamp : null,
-          });
-        }
-      })
-      .catch(() => {
-        setDbStatus({
-          state: "error",
-          httpStatus: null,
-          label: "Unreachable",
-          detail: "Could not verify PostgreSQL readiness via /api/ready.",
-          timestamp: null,
-        });
-      });
-
-    await Promise.all([apiPromise, dbPromise]);
-    setLastUpdated(new Date().toLocaleTimeString());
-    setIsRefreshing(false);
-  }, []);
+    try {
+      const nextStatus = await fetchMonitoringStatus(controller.signal);
+      setStatus(nextStatus);
+      setRequestError("");
+      setLastUpdated(new Date());
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      if (
+        error instanceof MonitoringApiError &&
+        error.code === "SESSION_EXPIRED"
+      ) {
+        onSessionExpired?.();
+        return;
+      }
+      setRequestError(
+        error instanceof MonitoringApiError
+          ? error.message
+          : "Could not refresh monitoring information."
+      );
+    } finally {
+      setIsRefreshing(false);
+      setIsInitialLoading(false);
+      requestInFlight.current = false;
+      controllerRef.current = null;
+    }
+  }, [onSessionExpired]);
 
   useEffect(() => {
-    void checkStackStatus();
+    void refreshStatus();
     const interval = window.setInterval(() => {
-      void checkStackStatus();
+      void refreshStatus();
     }, 10000);
-    return () => window.clearInterval(interval);
-  }, [checkStackStatus]);
+    return () => {
+      window.clearInterval(interval);
+      controllerRef.current?.abort();
+    };
+  }, [refreshStatus]);
+
+  const summary = status?.summary;
+  const activeIncidents = status?.incidents.active ?? [];
+  const recentIncidents = status?.incidents.recentlyResolved ?? [];
+  const hasStaleData = Boolean(status && requestError);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-6 py-5">
+      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
               ReleaseGuard
             </h1>
             <p className="text-sm text-slate-500">Deploy. Monitor. Recover.</p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             {user && (
               <span className="hidden text-xs text-slate-600 sm:inline">
                 Signed in as{" "}
@@ -170,16 +101,11 @@ export default function App({
                 </strong>
               </span>
             )}
-            {lastUpdated && (
-              <span className="text-xs text-slate-500">
-                Last checked: {lastUpdated}
-              </span>
-            )}
             <button
               type="button"
-              onClick={() => void checkStackStatus()}
+              onClick={() => void refreshStatus()}
               disabled={isRefreshing}
-              className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-md bg-slate-900 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isRefreshing ? "Refreshing..." : "Refresh"}
             </button>
@@ -197,7 +123,7 @@ export default function App({
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-6 py-10">
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
         {logoutError && (
           <div
             role="alert"
@@ -206,96 +132,132 @@ export default function App({
             {logoutError}
           </div>
         )}
-        <section className="mb-8 rounded-lg border border-blue-200 bg-blue-50 px-5 py-4 text-sm text-blue-900">
-          <strong className="font-semibold">Phase 1 Foundation Status:</strong>{" "}
-          Live connectivity checks proxied through Nginx using relative routes{" "}
-          <code className="rounded bg-blue-100 px-1.5 py-0.5 font-mono text-xs">
-            /api/health
-          </code>{" "}
-          and{" "}
-          <code className="rounded bg-blue-100 px-1.5 py-0.5 font-mono text-xs">
-            /api/ready
-          </code>
-          . Monitoring dashboard and incident tracking arrive in Phase 2.
-        </section>
 
-        <div className="grid gap-6 md:grid-cols-2">
-          <StatusCard
-            title="Backend API"
-            endpoint="/api/health"
-            status={apiStatus}
-          />
-          <StatusCard
-            title="PostgreSQL Readiness"
-            endpoint="/api/ready"
-            status={dbStatus}
-          />
-        </div>
+        {isInitialLoading && (
+          <div
+            role="status"
+            className="mb-6 flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-5 py-4 text-sm text-slate-700"
+          >
+            <span
+              aria-hidden="true"
+              className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-indigo-600"
+            />
+            Loading application status...
+          </div>
+        )}
+
+        {requestError && (
+          <div
+            role="alert"
+            className="mb-6 rounded-lg border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-900"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="font-semibold">
+                  {hasStaleData
+                    ? "Live status could not be verified"
+                    : "Monitoring API unavailable"}
+                </p>
+                <p className="mt-1">{requestError}</p>
+                {hasStaleData && (
+                  <p className="mt-1 text-xs text-rose-700">
+                    The values below are stale data from the last successful
+                    response.
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => void refreshStatus()}
+                disabled={isRefreshing}
+                className="rounded-md border border-rose-300 bg-white px-3 py-1.5 font-semibold text-rose-800 disabled:opacity-60"
+              >
+                Retry
+              </button>
+            </div>
+          </div>
+        )}
+
+        {status && (
+          <>
+            <section
+              aria-label="Monitoring summary"
+              className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+            >
+              <SummaryCard
+                label="Total services"
+                value={summary?.totalServices ?? 0}
+                tone="slate"
+              />
+              <SummaryCard
+                label="Healthy"
+                value={summary?.healthyServices ?? 0}
+                tone="emerald"
+              />
+              <SummaryCard
+                label="Unhealthy"
+                value={summary?.unhealthyServices ?? 0}
+                tone="rose"
+              />
+              <SummaryCard
+                label="Active incidents"
+                value={summary?.activeIncidents ?? 0}
+                tone="amber"
+              />
+            </section>
+
+            <section className="mt-8" aria-labelledby="services-heading">
+              <div className="mb-3 flex items-end justify-between gap-4">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-indigo-600">
+                    Applications
+                  </p>
+                  <h2
+                    id="services-heading"
+                    className="mt-1 text-lg font-bold text-slate-900"
+                  >
+                    Service health
+                  </h2>
+                </div>
+                {lastUpdated && (
+                  <p className="text-right text-xs text-slate-500">
+                    Verified{" "}
+                    <time dateTime={lastUpdated.toISOString()}>
+                      {lastUpdated.toLocaleTimeString()}
+                    </time>
+                  </p>
+                )}
+              </div>
+              <ServiceStatusTable services={status.services} />
+            </section>
+
+            <section className="mt-8" aria-labelledby="incidents-heading">
+              <div className="mb-3">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-indigo-600">
+                  Incident response
+                </p>
+                <h2
+                  id="incidents-heading"
+                  className="mt-1 text-lg font-bold text-slate-900"
+                >
+                  Incidents
+                </h2>
+              </div>
+              <IncidentTable
+                incidents={[
+                  ...activeIncidents,
+                  ...recentIncidents,
+                ]}
+                services={status.services}
+              />
+            </section>
+          </>
+        )}
       </main>
 
-      <footer className="mx-auto max-w-4xl px-6 py-6 text-center text-xs text-slate-400">
-        DevGuards • ReleaseGuard Phase 1 (F1 Infrastructure)
+      <footer className="mx-auto max-w-6xl px-4 py-6 text-xs text-slate-400 sm:px-6">
+        DevGuards · ReleaseGuard
       </footer>
     </div>
-  );
-}
-
-function StatusCard({
-  title,
-  endpoint,
-  status,
-}: {
-  title: string;
-  endpoint: string;
-  status: EndpointStatus;
-}) {
-  const badgeClasses =
-    status.state === "ok"
-      ? "bg-emerald-100 text-emerald-800 border-emerald-200"
-      : status.state === "error"
-      ? "bg-red-100 text-red-800 border-red-200"
-      : "bg-slate-100 text-slate-700 border-slate-200";
-
-  const dotClasses =
-    status.state === "ok"
-      ? "bg-emerald-500"
-      : status.state === "error"
-      ? "bg-red-500"
-      : "bg-slate-400 animate-pulse";
-
-  return (
-    <article className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-      <div className="mb-4 flex items-start justify-between gap-4">
-        <div>
-          <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
-          <p className="font-mono text-xs text-slate-500">{endpoint}</p>
-        </div>
-        <span
-          className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${badgeClasses}`}
-          role="status"
-          aria-live="polite"
-        >
-          <span className={`h-2 w-2 rounded-full ${dotClasses}`} />
-          {status.label}
-        </span>
-      </div>
-
-      <p className="text-sm text-slate-700">{status.detail}</p>
-
-      <dl className="mt-4 space-y-1 border-t border-slate-100 pt-3 text-xs text-slate-500">
-        <div className="flex justify-between">
-          <dt>HTTP Status</dt>
-          <dd className="font-mono text-slate-700">
-            {status.httpStatus !== null ? status.httpStatus : "No response"}
-          </dd>
-        </div>
-        <div className="flex justify-between">
-          <dt>Server Timestamp</dt>
-          <dd className="font-mono text-slate-700">
-            {status.timestamp ?? "—"}
-          </dd>
-        </div>
-      </dl>
-    </article>
   );
 }
