@@ -9,8 +9,8 @@ export interface MonitoredService {
   lastHttpStatus: number | null;
   lastLatencyMs: number | null;
   lastError: string | null;
-  consecutiveFailures?: number;
-  activeIncident?: IncidentRecord | null;
+  consecutiveFailures: number;
+  activeIncident: IncidentRecord | null;
 }
 
 export interface IncidentRecord {
@@ -19,14 +19,15 @@ export interface IncidentRecord {
   status: IncidentStatus;
   openedAt: string;
   closedAt: string | null;
-  failureCount?: number;
-  triggerError?: string | null;
+  failureCount: number;
+  triggerError: string | null;
 }
 
 export interface StatusSummary {
   totalServices: number;
   healthyServices: number;
   unhealthyServices: number;
+  unknownServices: number;
   activeIncidents: number;
 }
 
@@ -56,59 +57,79 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function stringOrNull(value: unknown): string | null {
-  return typeof value === "string" ? value : null;
-}
-
 function numberOrNull(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-function parseStatus(value: unknown): ServiceStatus {
-  if (value === "Healthy" || value === "Unhealthy") return value;
-  return "Unknown";
+function isNullableString(value: unknown): value is string | null {
+  return value === null || typeof value === "string";
+}
+
+function isNullableNumber(value: unknown): value is number | null {
+  return value === null || numberOrNull(value) !== null;
 }
 
 function parseIncident(value: unknown): IncidentRecord | null {
   if (!isRecord(value)) return null;
-  const id = typeof value.id === "string" ? value.id : "";
-  const serviceId =
-    typeof value.serviceId === "string" ? value.serviceId : "";
-  const openedAt =
-    typeof value.openedAt === "string" ? value.openedAt : "";
-  if (!id || !serviceId || !openedAt) return null;
+  const failureCount = numberOrNull(value.failureCount);
+  if (
+    typeof value.id !== "string" ||
+    !value.id ||
+    typeof value.serviceId !== "string" ||
+    !value.serviceId ||
+    (value.status !== "ACTIVE" && value.status !== "RESOLVED") ||
+    typeof value.openedAt !== "string" ||
+    !isNullableString(value.closedAt) ||
+    failureCount === null ||
+    !isNullableString(value.triggerError)
+  ) {
+    return null;
+  }
 
   return {
-    id,
-    serviceId,
-    status: value.status === "RESOLVED" ? "RESOLVED" : "ACTIVE",
-    openedAt,
-    closedAt: stringOrNull(value.closedAt),
-    failureCount:
-      typeof value.failureCount === "number" ? value.failureCount : undefined,
-    triggerError: stringOrNull(value.triggerError),
+    id: value.id,
+    serviceId: value.serviceId,
+    status: value.status,
+    openedAt: value.openedAt,
+    closedAt: value.closedAt,
+    failureCount,
+    triggerError: value.triggerError,
   };
 }
 
 function parseService(value: unknown): MonitoredService | null {
   if (!isRecord(value)) return null;
-  if (typeof value.id !== "string" || typeof value.name !== "string") {
+  const consecutiveFailures = numberOrNull(value.consecutiveFailures);
+  const activeIncident =
+    value.activeIncident === null ? null : parseIncident(value.activeIncident);
+  if (
+    typeof value.id !== "string" ||
+    !value.id ||
+    typeof value.name !== "string" ||
+    !value.name ||
+    (value.currentStatus !== "Healthy" &&
+      value.currentStatus !== "Unhealthy" &&
+      value.currentStatus !== "Unknown") ||
+    !isNullableString(value.lastCheckedAt) ||
+    !isNullableNumber(value.lastHttpStatus) ||
+    !isNullableNumber(value.lastLatencyMs) ||
+    !isNullableString(value.lastError) ||
+    consecutiveFailures === null ||
+    (value.activeIncident !== null && !activeIncident)
+  ) {
     return null;
   }
 
   return {
     id: value.id,
     name: value.name,
-    currentStatus: parseStatus(value.currentStatus),
-    lastCheckedAt: stringOrNull(value.lastCheckedAt),
+    currentStatus: value.currentStatus,
+    lastCheckedAt: value.lastCheckedAt,
     lastHttpStatus: numberOrNull(value.lastHttpStatus),
     lastLatencyMs: numberOrNull(value.lastLatencyMs),
-    lastError: stringOrNull(value.lastError),
-    consecutiveFailures:
-      typeof value.consecutiveFailures === "number"
-        ? value.consecutiveFailures
-        : undefined,
-    activeIncident: parseIncident(value.activeIncident),
+    lastError: value.lastError,
+    consecutiveFailures,
+    activeIncident,
   };
 }
 
@@ -163,7 +184,16 @@ export async function fetchMonitoringStatus(
 
   const root =
     isRecord(payload) && isRecord(payload.data) ? payload.data : payload;
-  if (!isRecord(root) || !Array.isArray(root.services)) {
+  if (
+    !isRecord(root) ||
+    typeof root.generatedAt !== "string" ||
+    typeof root.pollIntervalSeconds !== "number" ||
+    !Array.isArray(root.services) ||
+    !isRecord(root.summary) ||
+    !isRecord(root.incidents) ||
+    !Array.isArray(root.incidents.active) ||
+    !Array.isArray(root.incidents.recentlyResolved)
+  ) {
     throw new MonitoringApiError(
       "The monitoring API returned an unexpected response.",
       "INVALID_RESPONSE",
@@ -174,51 +204,53 @@ export async function fetchMonitoringStatus(
   const services = root.services
     .map(parseService)
     .filter((service): service is MonitoredService => service !== null);
-  const incidentRoot = isRecord(root.incidents) ? root.incidents : {};
-  const active = Array.isArray(incidentRoot.active)
-    ? incidentRoot.active
-        .map(parseIncident)
-        .filter((incident): incident is IncidentRecord => incident !== null)
-    : [];
-  const recentlyResolved = Array.isArray(incidentRoot.recentlyResolved)
-    ? incidentRoot.recentlyResolved
-        .map(parseIncident)
-        .filter((incident): incident is IncidentRecord => incident !== null)
-    : [];
+  const active = root.incidents.active
+    .map(parseIncident)
+    .filter((incident): incident is IncidentRecord => incident !== null);
+  const recentlyResolved = root.incidents.recentlyResolved
+    .map(parseIncident)
+    .filter((incident): incident is IncidentRecord => incident !== null);
+  if (
+    services.length !== root.services.length ||
+    active.length !== root.incidents.active.length ||
+    recentlyResolved.length !== root.incidents.recentlyResolved.length
+  ) {
+    throw new MonitoringApiError(
+      "The monitoring API returned an unexpected response.",
+      "INVALID_RESPONSE",
+      response.status
+    );
+  }
 
-  const healthyServices = services.filter(
-    (service) => service.currentStatus === "Healthy"
-  ).length;
-  const unhealthyServices = services.filter(
-    (service) => service.currentStatus === "Unhealthy"
-  ).length;
+  const summaryRoot = root.summary;
+  if (
+    typeof summaryRoot.totalServices !== "number" ||
+    typeof summaryRoot.healthyServices !== "number" ||
+    typeof summaryRoot.unhealthyServices !== "number" ||
+    typeof summaryRoot.activeIncidents !== "number"
+  ) {
+    throw new MonitoringApiError(
+      "The monitoring API returned an unexpected response.",
+      "INVALID_RESPONSE",
+      response.status
+    );
+  }
 
-  const summaryRoot = isRecord(root.summary) ? root.summary : null;
   const summary: StatusSummary = {
-    totalServices:
-      typeof summaryRoot?.totalServices === "number"
-        ? summaryRoot.totalServices
-        : services.length,
-    healthyServices:
-      typeof summaryRoot?.healthyServices === "number"
-        ? summaryRoot.healthyServices
-        : healthyServices,
-    unhealthyServices:
-      typeof summaryRoot?.unhealthyServices === "number"
-        ? summaryRoot.unhealthyServices
-        : unhealthyServices,
-    activeIncidents:
-      typeof summaryRoot?.activeIncidents === "number"
-        ? summaryRoot.activeIncidents
-        : active.length,
+    totalServices: summaryRoot.totalServices,
+    healthyServices: summaryRoot.healthyServices,
+    unhealthyServices: summaryRoot.unhealthyServices,
+    unknownServices:
+      typeof summaryRoot.unknownServices === "number"
+        ? summaryRoot.unknownServices
+        : services.filter((service) => service.currentStatus === "Unknown")
+            .length,
+    activeIncidents: summaryRoot.activeIncidents,
   };
 
   return {
-    generatedAt: stringOrNull(root.generatedAt),
-    pollIntervalSeconds:
-      typeof root.pollIntervalSeconds === "number"
-        ? root.pollIntervalSeconds
-        : 10,
+    generatedAt: root.generatedAt,
+    pollIntervalSeconds: root.pollIntervalSeconds,
     summary,
     services,
     incidents: { active, recentlyResolved },

@@ -22,8 +22,9 @@ describe("monitoring dashboard", () => {
             pollIntervalSeconds: 10,
             summary: {
               totalServices: 3,
-              healthyServices: 2,
+              healthyServices: 1,
               unhealthyServices: 1,
+              unknownServices: 1,
               activeIncidents: 1,
             },
             services: [
@@ -35,6 +36,8 @@ describe("monitoring dashboard", () => {
                 lastHttpStatus: 200,
                 lastLatencyMs: 84,
                 lastError: null,
+                consecutiveFailures: 0,
+                activeIncident: null,
               },
               {
                 id: "service-2",
@@ -44,6 +47,16 @@ describe("monitoring dashboard", () => {
                 lastHttpStatus: 503,
                 lastLatencyMs: 421,
                 lastError: "Service unavailable",
+                consecutiveFailures: 3,
+                activeIncident: {
+                  id: "incident-1",
+                  serviceId: "service-2",
+                  status: "ACTIVE",
+                  openedAt: "2026-12-28T03:55:00.000Z",
+                  closedAt: null,
+                  failureCount: 3,
+                  triggerError: "Service unavailable",
+                },
               },
               {
                 id: "service-3",
@@ -53,6 +66,8 @@ describe("monitoring dashboard", () => {
                 lastHttpStatus: null,
                 lastLatencyMs: null,
                 lastError: null,
+                consecutiveFailures: 0,
+                activeIncident: null,
               },
             ],
             incidents: {
@@ -63,6 +78,7 @@ describe("monitoring dashboard", () => {
                   status: "ACTIVE",
                   openedAt: "2026-12-28T03:55:00.000Z",
                   closedAt: null,
+                  failureCount: 3,
                   triggerError: "Service unavailable",
                 },
               ],
@@ -80,9 +96,10 @@ describe("monitoring dashboard", () => {
     expect(screen.getAllByText("Catalog API").length).toBeGreaterThan(0);
     expect(screen.getByText("Search API")).toBeInTheDocument();
     expect(screen.getByLabelText("Total services: 3")).toBeInTheDocument();
-    expect(screen.getByLabelText("Healthy: 2")).toBeInTheDocument();
+    expect(screen.getByLabelText("Healthy: 1")).toBeInTheDocument();
     expect(screen.getByLabelText("Unhealthy: 1")).toBeInTheDocument();
-    expect(screen.getByText("Unknown")).toBeInTheDocument();
+    expect(screen.getByLabelText("Unknown: 1")).toBeInTheDocument();
+    expect(screen.getByText("Unknown", { selector: "span" })).toBeInTheDocument();
     expect(screen.getByText("HTTP 503")).toBeInTheDocument();
   });
 
@@ -97,10 +114,13 @@ describe("monitoring dashboard", () => {
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
+            generatedAt: "2026-12-28T04:00:00.000Z",
+            pollIntervalSeconds: 10,
             summary: {
               totalServices: 0,
               healthyServices: 0,
               unhealthyServices: 0,
+              unknownServices: 0,
               activeIncidents: 0,
             },
             services: [],
@@ -130,10 +150,13 @@ describe("monitoring dashboard", () => {
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
+            generatedAt: "2026-12-28T04:00:00.000Z",
+            pollIntervalSeconds: 10,
             summary: {
               totalServices: 1,
               healthyServices: 1,
               unhealthyServices: 0,
+              unknownServices: 0,
               activeIncidents: 0,
             },
             services: [
@@ -145,6 +168,8 @@ describe("monitoring dashboard", () => {
                 lastHttpStatus: 200,
                 lastLatencyMs: 50,
                 lastError: null,
+                consecutiveFailures: 0,
+                activeIncident: null,
               },
             ],
             incidents: { active: [], recentlyResolved: [] },
