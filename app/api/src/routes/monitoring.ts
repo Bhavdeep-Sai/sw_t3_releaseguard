@@ -106,14 +106,103 @@ export function createMonitoringRouter(options: {
         };
 
         res.status(200).json({
-          generatedAt: new Date(now).toISOString(),
-          pollIntervalSeconds: MONITOR_INTERVAL_MS / 1000,
-          timeoutMs: MONITOR_TIMEOUT_MS,
-          summary,
-          services: responseServices,
-          incidents: {
-            active: formattedActiveIncidents,
-            recentlyResolved: formattedRecentlyResolved,
+          data: {
+            generatedAt: new Date(now).toISOString(),
+            pollIntervalSeconds: MONITOR_INTERVAL_MS / 1000,
+            timeoutMs: MONITOR_TIMEOUT_MS,
+            summary,
+            services: responseServices,
+            incidents: {
+              active: formattedActiveIncidents,
+              recentlyResolved: formattedRecentlyResolved,
+            },
+          },
+        });
+      })
+      .catch(next);
+  };
+
+  const getServices: RequestHandler = (_req, res, next) => {
+    if (!options.repository) {
+      unavailable(res);
+      return;
+    }
+
+    void options.repository
+      .listEnabledServices()
+      .then((services) => {
+        const now = Date.now();
+        res.status(200).json({
+          data: {
+            services: services.map((service) => ({
+              id: service.id,
+              name: service.name,
+              url: service.url,
+              currentStatus: statusAtTime(service, now),
+              consecutiveFailures: service.consecutiveFailures,
+              lastCheckedAt: service.lastCheckedAt?.toISOString() ?? null,
+              lastHttpStatus: service.lastHttpStatus,
+              lastLatencyMs: service.lastLatencyMs,
+              lastError: service.lastError,
+            })),
+          },
+        });
+      })
+      .catch(next);
+  };
+
+  const getServiceChecks: RequestHandler = (req, res, next) => {
+    if (!options.repository) {
+      unavailable(res);
+      return;
+    }
+
+    const rawLimit = req.query.limit;
+    const limit =
+      rawLimit === undefined
+        ? 50
+        : typeof rawLimit === "string" &&
+            /^\d+$/.test(rawLimit) &&
+            Number(rawLimit) >= 1 &&
+            Number(rawLimit) <= 200
+          ? Number(rawLimit)
+          : null;
+    if (limit === null) {
+      res.status(400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Check history limit must be an integer from 1 to 200.",
+        },
+        timestamp: new Date().toISOString(),
+      });
+      return;
+    }
+
+    void options.repository
+      .listServiceChecks(req.params.id, limit)
+      .then((checks) => {
+        if (!checks) {
+          res.status(404).json({
+            error: {
+              code: "NOT_FOUND",
+              message: "The monitored service was not found.",
+            },
+            timestamp: new Date().toISOString(),
+          });
+          return;
+        }
+
+        res.status(200).json({
+          data: {
+            serviceId: req.params.id,
+            checks: checks.map((check) => ({
+              id: check.id,
+              checkedAt: check.checkedAt.toISOString(),
+              status: check.status,
+              httpStatus: check.httpStatus,
+              latencyMs: check.latencyMs,
+              errorMessage: check.errorMessage,
+            })),
           },
         });
       })
@@ -149,16 +238,22 @@ export function createMonitoringRouter(options: {
     void options.repository
       .listIncidents({ status, limit: 100 })
       .then((incidents) => {
-        res.status(200).json({ incidents: incidents.map(formatIncident) });
+        res
+          .status(200)
+          .json({ data: { incidents: incidents.map(formatIncident) } });
       })
       .catch(next);
   };
 
   if (authentication) {
     router.get("/status", authentication, getStatus);
+    router.get("/services", authentication, getServices);
+    router.get("/services/:id/checks", authentication, getServiceChecks);
     router.get("/incidents", authentication, getIncidents);
   } else {
     router.get("/status", getStatus);
+    router.get("/services", getServices);
+    router.get("/services/:id/checks", getServiceChecks);
     router.get("/incidents", getIncidents);
   }
 

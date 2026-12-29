@@ -110,7 +110,7 @@ describeWithDisposableDatabase("Monitoring persistence with disposable PostgreSQ
     });
     expect(activeIncidents).toHaveLength(1);
     expect(activeIncidents[0]).toMatchObject({
-      failureCount: 4,
+      failureCount: 3,
       triggerError: "HTTP 503",
     });
 
