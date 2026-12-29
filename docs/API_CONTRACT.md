@@ -49,64 +49,62 @@ All monitoring endpoints are protected by `createAuthenticationMiddleware` (retu
 
 ```json
 {
-  "generatedAt": "2026-12-28T07:30:10.000Z",
-  "pollIntervalSeconds": 10,
-  "timeoutMs": 2000,
-  "summary": {
-    "totalServices": 1,
-    "healthyServices": 1,
-    "unhealthyServices": 0,
-    "unknownServices": 0,
-    "activeIncidents": 0
-  },
-  "services": [
-    {
-      "id": "cl...",
-      "name": "demo-service",
-      "url": "http://demo-service:8080/health",
-      "currentStatus": "Healthy",
-      "consecutiveFailures": 0,
-      "lastCheckedAt": "2026-12-28T07:30:08.120Z",
-      "lastHttpStatus": 200,
-      "lastLatencyMs": 12,
-      "lastError": null,
-      "activeIncident": null
+  "data": {
+    "generatedAt": "2026-12-24T10:00:00.000Z",
+    "pollIntervalSeconds": 10,
+    "timeoutMs": 2000,
+    "summary": {
+      "totalServices": 1,
+      "healthyServices": 1,
+      "unhealthyServices": 0,
+      "unknownServices": 0,
+      "activeIncidents": 0
+    },
+    "services": [
+      {
+        "id": "cl...",
+        "name": "demo-service",
+        "url": "http://demo-service:8080/health",
+        "currentStatus": "Healthy",
+        "consecutiveFailures": 0,
+        "lastCheckedAt": "2026-12-24T10:00:00.000Z",
+        "lastHttpStatus": 200,
+        "lastLatencyMs": 12,
+        "lastError": null,
+        "activeIncident": null
+      }
+    ],
+    "incidents": {
+      "active": [],
+      "recentlyResolved": []
     }
-  ],
-  "incidents": {
-    "active": [],
-    "recentlyResolved": []
   }
 }
 ```
+- `currentStatus` is `Unknown` until a result exists and whenever the last check is older than 30 seconds; otherwise it is `Healthy` or `Unhealthy`.
+- Services are seeded from the explicit `MONITOR_ALLOWLIST` configuration (default: `http://demo-service:8080/health`). It accepts at most three canonical HTTP(S) URLs and is not writable through an API. Configured endpoints are checked every 10 seconds with a two-second timeout; redirects are rejected, and connection errors are stored only as sanitized messages.
+- Health results and the service's latest status, response time, and error are persisted in PostgreSQL. An incident opens after three consecutive failures and resolves on recovery.
+- `503 Service Unavailable` uses the common error envelope with code `MONITORING_UNAVAILABLE` when monitoring is not configured. Unexpected database query failures use the common `500 INTERNAL_SERVER_ERROR` envelope.
 
 #### `IncidentRecord` Shape (`GET /api/status` and `GET /api/incidents`)
 
-```json
-{
-  "id": "cl...",
-  "serviceId": "cl...",
-  "status": "ACTIVE",
-  "openedAt": "2026-12-28T07:31:00.000Z",
-  "closedAt": null,
-  "failureCount": 3,
-  "triggerError": "HTTP 503"
-}
-```
+## 2. Finalized F2 Monitoring Endpoints
 
-- `services[].currentStatus`: strictly `"Healthy" | "Unhealthy" | "Unknown"`. Reported as `"Unknown"` if never checked or if `lastCheckedAt` is older than **30 seconds** (stale detection).
-- `incidents.recentlyResolved`: returns up to **20** most recent resolved incidents in `GET /api/status`.
-- `incidents[].status`: strictly `"ACTIVE" | "RESOLVED"`.
+> Monitoring responses follow the finalized frontend contract and use the `{ "data": ... }` envelope. All monitoring endpoints require a valid session when authentication is configured; `GET /api/health` and `GET /api/ready` remain public.
 
-### 1.4 Internal Demo Service (`app/demo-service/src/index.ts`)
+### Endpoint Summary
 
-Internal only (`http://demo-service:8080` on `releaseguard-net`, **not** published on host):
+| Method | Path | Auth | Purpose | Status |
+|---|---|---|---|---|
+| `GET` | `/api/status` | Required | Dashboard overview consumed by `monitoringApi.ts` | **Implemented** |
+| `GET` | `/api/services` | Required | List configured allowlisted services (max 3) | **Implemented (#8)** |
+| `GET` | `/api/services/:id/checks` | Required | Recent health check history (`?limit=50`, max `200`) | **Implemented (#8)** |
+| `GET` | `/api/incidents` | Required | List incidents (optional `?status=ACTIVE\|RESOLVED`) | **Implemented (#9)** |
+| `GET` | `/api/releases` | Required | List recorded versioned release metadata (F5 reference) | **Planned (F5)** |
 
-| Method | Path | Purpose | Status |
-|---|---|---|---|
-| `GET` | `/live` | Process liveness probe used by Compose healthcheck | **Implemented (F1)** |
-| `GET` | `/health` | App-level health (`200` healthy / `503` faulty release image) | **Implemented (F1)** |
-| `GET` | `/version` | Embedded release version (`1.0.0` in `good-v1`) | **Implemented (F1)** |
+### `GET /api/status` (Exact Response Shape)
+
+Successful monitoring responses use the standard `{ "data": ... }` envelope:
 
 ### 1.5 Shared Error Format
 
@@ -121,56 +119,23 @@ All API errors return:
 }
 ```
 
-| Status | Codes | Meaning |
-|---|---|---|
-| `400` | `VALIDATION_ERROR` | Invalid query parameter or request body |
-| `401` | `UNAUTHENTICATED`, `SESSION_EXPIRED`, `INVALID_CREDENTIALS` | Missing, expired, or invalid credentials/session |
-| `403` | `CSRF_ORIGIN_REQUIRED`, `CSRF_ORIGIN_INVALID` | Missing or cross-origin `POST` mutation |
-| `404` | `NOT_FOUND` | Unknown route |
-| `409` | `EMAIL_ALREADY_REGISTERED` | Duplicate email on registration |
-| `429` | `RATE_LIMITED` | Too many login attempts |
-| `500` | `INTERNAL_SERVER_ERROR` | Unexpected backend or database error |
-| `503` | `AUTH_UNAVAILABLE`, `MONITORING_UNAVAILABLE` | Required DB/service subsystem not configured |
+`/api/services` returns `{ "data": { "services": [...] } }` with enabled service status and latest result fields. `/api/services/:id/checks` returns `{ "data": { "serviceId": "...", "checks": [...] } }`; `limit` defaults to 50 and accepts integers from 1 to 200. Missing or disabled services return 404, and invalid limits return 400.
 
----
+An incident opens after three consecutive failed checks and resolves on recovery. Errors use `{ "error": { "code", "message" }, "timestamp" }` and never include credentials, connection strings, or raw stack traces.
 
-## 2. Database Models (`app/api/prisma/schema.prisma`)
+### Security & SSRF Requirements (Endpoint Allowlist)
 
-- `SystemMeta` (`system_meta`) — minimal infrastructure metadata
-- `User` (`users`) — registered accounts (`scrypt` hash)
-- `Session` (`sessions`) — SHA-256 hashed session tokens with expiry
-- `MonitoredService` (`monitored_services`) — allowlisted HTTP endpoints, latest status snapshot, `consecutiveFailures`
-- `HealthCheck` (`health_checks`) — append-only check history (`status`, `httpStatus`, `latencyMs`, `errorMessage`)
-- `Incident` (`incidents`) — `ACTIVE` / `RESOLVED` incidents with `openedAt`, `closedAt`, `failureCount`, `triggerError`
+- **Five-service architecture preserved:** The scheduled monitoring loop runs **inside `api`** (`10s` interval, `2s` timeout, max `3` concurrent checks). Do not add a separate monitoring worker container.
+- **Explicit operator allowlist only:** Configure via `MONITOR_ALLOWLIST` (comma-separated, max **3** approved HTTP endpoints; initial target: `http://demo-service:8080/health`).
+- Reject private IP literals, localhost, and internal hostnames except the exact built-in Compose endpoint above. Check only URLs that exactly match an allowlist entry; no API accepts a target URL.
+- Allow only canonical HTTP(S) endpoints without credentials, queries, or fragments; reject redirects.
+- Store sanitized failure messages such as `"Request timed out"`, `"HTTP 503"`, or `"Connection failed"`.
 
----
+### Authentication integration notes
 
-## 3. Missing / Planned Endpoints
-
-Not yet implemented in `app/api/src/routes/`:
-
-| Method | Path | Auth | Purpose | Status |
-|---|---|---|---|---|
-| `GET` | `/api/services` | Required | Standalone list of configured allowlisted services (currently embedded in `GET /api/status`) | **Planned (optional for F2)** |
-| `GET` | `/api/services/:id/checks` | Required | Paginated check history (`?limit=50`, max `200`) for F4 baseline verification | **Planned (F2 / F4)** |
-| `GET` | `/api/releases` | Required | Read-only versioned release metadata for F5 rollback reference | **Planned (F5)** |
-
----
-
-## 4. Frontend Integration Notes (`@Yashmieen`)
-
-- `app/frontend/src/monitoring/monitoringApi.ts` already parses `GET /api/status` cleanly (bare JSON or `{ data }`), sends `credentials: "same-origin"`, sets `cache: "no-store"`, and handles `401` via `onSessionExpired()`.
-- **Optional UI improvement:** Backend already returns `summary.unknownServices`; `App.tsx` currently renders 4 summary cards (`Total services`, `Healthy`, `Unhealthy`, `Active incidents`).
-- Never read or store the `HttpOnly` cookie in JavaScript.
-- Do not use mock data as real monitoring status.
-
----
-
-## 5. Security, Architecture & CI Alignment
-
-- **Five-service architecture preserved:** Scheduled monitoring runs inside `api` (`10s` interval, `2s` timeout, max `3` concurrent checks). No separate worker container is added.
-- **SSRF protection:** Configured solely via operator env `MONITOR_ALLOWLIST` (default `http://demo-service:8080/health`, max `3` canonical HTTP(S) URLs, not writable via API). Redirects are rejected and errors are sanitized.
-- **Secrets:** Never embed credentials in allowlist URLs, logs, or API error payloads.
-- **Docker Compose:** `docker-compose.yml` passes `MONITOR_ALLOWLIST` to `api` and keeps only `nginx` (`127.0.0.1:8080:80`) published.
-- **CI (Issue #11):** `.github/workflows/ci.yml` runs migrations on disposable PostgreSQL, backend/frontend lint/build/tests, demo-service build, and Compose config validation. Remaining F3 items: Hadolint, `docker compose build`, full 5-service Compose startup + smoke tests through Nginx, failure log artifact upload, container cleanup, and deliberately faulty PR test.
-- **PRD scope note:** Authentication remains a mentor-directed addition relative to PRD v1.3 (`docs/PRD.md`); formal PRD approval update remains pending documentation.
+- Frontend requests use same-origin relative URLs and `credentials: "same-origin"`; do not read or store the HttpOnly cookie in JavaScript.
+- The browser supplies the `Origin` header for `POST` requests. Do not proxy authentication requests through a different origin.
+- Frontend registration returns a public user but does not create a session; users must sign in after registering.
+- Application-wide session state, loading/error handling, expired-session notice, protected route redirects (`/` ↔ `/login`, `/register`), and logout are implemented in `app/frontend/src/RootApplication.tsx` and `app/frontend/src/App.tsx` (merged in PR #25).
+- Nginx sets `Cache-Control: no-store, no-cache, must-revalidate, private` and `Pragma: no-cache` on `/api/auth/`.
+- Authentication remains a scope addition relative to PRD v1.3 F8; issue #4 describes it as mentor-directed, while the PRD retains its approval-pending status. Formal scope approval documentation remains pending.

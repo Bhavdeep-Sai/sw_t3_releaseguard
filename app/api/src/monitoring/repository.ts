@@ -28,11 +28,24 @@ export interface IncidentRecord {
   triggerError: string | null;
 }
 
+export interface HealthCheckRecord {
+  id: string;
+  checkedAt: Date;
+  status: ServiceStatus;
+  httpStatus: number | null;
+  latencyMs: number;
+  errorMessage: string | null;
+}
+
 export interface MonitoringRepository {
   synchronizeApprovedServices(
     endpoints: readonly ApprovedEndpoint[]
   ): Promise<MonitoredServiceRecord[]>;
   listEnabledServices(): Promise<MonitoredServiceRecord[]>;
+  listServiceChecks(
+    serviceId: string,
+    limit: number
+  ): Promise<HealthCheckRecord[] | null>;
   listIncidents(options?: {
     status?: IncidentStatus;
     limit?: number;
@@ -81,6 +94,28 @@ export function createPrismaMonitoringRepository(
       return prisma.monitoredService.findMany({
         where: { isEnabled: true },
         orderBy: { name: "asc" },
+      });
+    },
+
+    async listServiceChecks(serviceId, limit) {
+      const service = await prisma.monitoredService.findFirst({
+        where: { id: serviceId, isEnabled: true },
+        select: { id: true },
+      });
+      if (!service) return null;
+
+      return prisma.healthCheck.findMany({
+        where: { serviceId },
+        orderBy: { checkedAt: "desc" },
+        take: limit,
+        select: {
+          id: true,
+          checkedAt: true,
+          status: true,
+          httpStatus: true,
+          latencyMs: true,
+          errorMessage: true,
+        },
       });
     },
 
