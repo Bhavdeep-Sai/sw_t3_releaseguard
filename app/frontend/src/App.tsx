@@ -182,7 +182,7 @@ export default function App({
           <>
             <section
               aria-label="Monitoring summary"
-              className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+              className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5"
             >
               <SummaryCard
                 label="Total services"
@@ -198,6 +198,11 @@ export default function App({
                 label="Unhealthy"
                 value={summary?.unhealthyServices ?? 0}
                 tone="rose"
+              />
+              <SummaryCard
+                label="Unknown"
+                value={summary?.unknownServices ?? 0}
+                tone="slate"
               />
               <SummaryCard
                 label="Active incidents"
