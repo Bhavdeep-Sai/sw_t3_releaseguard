@@ -105,5 +105,5 @@ docker compose down
 
 - The frontend includes the Phase 2 monitoring dashboard; controlled scheduled-failure and recovery acceptance evidence is tracked in `docs/EVIDENCE_CHECKLIST.md`.
 - The API includes Prisma monitoring and incident models. Release metadata remains part of Phase 5 (F5).
-- Logical backup and isolated restore scripts are implemented; live PostgreSQL restoration and API-container replacement verification remain pending. Rollback (`scripts/rollback.sh`) and remaining GitHub Actions CI work also remain pending.
+- Logical backup/restore and API-container replacement were verified against an isolated disposable PostgreSQL/Compose project on 2026-12-30. The primary Compose project's database was not used. Rollback (`scripts/rollback.sh`) and remaining GitHub Actions CI work remain pending.
 - A second team member must still complete the timed fresh-clone startup rehearsal (target ≤ 5 minutes).

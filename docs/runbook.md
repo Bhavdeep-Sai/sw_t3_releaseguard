@@ -1,6 +1,6 @@
 # ReleaseGuard — Operations & Recovery Runbook
 
-> **Status:** Startup, health-check, and DB-readiness troubleshooting procedures (Sections 2–5) were **verified locally during Phase 1 (2026-12-21)**. Backup/restore scripts (Section 6) are implemented, but live PostgreSQL backup/restore and container-replacement verification are **Pending**. Rollback (Sections 7–8) remains **Pending — NOT YET TESTED**.
+> **Status:** Startup, health-check, and DB-readiness troubleshooting procedures (Sections 2–5) were **verified locally during Phase 1 (2026-12-21)**. Backup/restore and API-container replacement (Section 6) were **verified against an isolated disposable PostgreSQL/Compose project on 2026-12-30**. Rollback (Sections 7–8) remains **Pending — NOT YET TESTED**.
 
 ---
 
@@ -88,6 +88,8 @@ See [docs/TROUBLESHOOTING.md](TROUBLESHOOTING.md) for the full troubleshooting m
 ## 6. PostgreSQL Backup and Restoration (F4)
 
 `scripts/backup.sh` creates a timestamped custom-format logical backup in `backups/` and a SHA-256 sidecar. The PostgreSQL password is read inside the database container; do not pass it on the command line or include it in logs. The script does not stop services or modify the PostgreSQL data volume.
+
+**Verification (2026-12-30):** A disposable Compose project produced a timestamped backup and checksum; restoration compared all seven public tables' counts, IDs, and row values between isolated baseline and restore databases. Replacing the API container preserved prior health-check IDs/values and incident history. The primary Compose project's database was not used for these tests.
 
 Run from the repository root in Git Bash:
 

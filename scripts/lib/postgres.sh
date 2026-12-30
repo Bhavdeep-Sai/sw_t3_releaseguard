@@ -60,6 +60,7 @@ postgres_write_manifest() {
   local output_file="$1"
   local database="$2"
   local tables
+  local -a table_names
   local table
   local count
   local id_sql
@@ -73,9 +74,10 @@ postgres_write_manifest() {
     echo "ERROR: No public database tables were found to compare." >&2
     return 1
   fi
+  mapfile -t table_names <<< "${tables}"
   : > "${output_file}"
 
-  while IFS= read -r table; do
+  for table in "${table_names[@]}"; do
     [[ -z "${table}" ]] && continue
     if [[ ! "${table}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
       echo "ERROR: PostgreSQL returned an unexpected table name." >&2
@@ -93,5 +95,5 @@ postgres_write_manifest() {
 
     printf '%s\t%s\t%s\t%s\n' \
       "${table}" "${count}" "${id_digest}" "${values_digest}" >> "${output_file}"
-  done <<< "${tables}"
+  done
 }

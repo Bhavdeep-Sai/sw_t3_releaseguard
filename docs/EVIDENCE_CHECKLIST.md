@@ -44,27 +44,29 @@
 
 | Criterion | Status | Actual Evidence |
 |---|---|---|
-| 10-second scheduled checks and 2-second request timeout | **Passed (automated unit test)** | `app/api/src/__tests__/monitoring.test.ts` exercises `MonitoringEngine.start()` with fake timers, confirms the first scheduled request times out at 2 seconds, and confirms the next cycle runs at 10 seconds. |
-| Three scheduled failures create exactly one active incident; healthy recovery resolves it | **Not verified (database integration added)** | `app/api/src/__tests__/monitoring.integration.test.ts` now drives the actual scheduler against a controlled local HTTP service and checks persisted failure, incident, and recovery history. The integration suite was skipped here: no `AUTH_TEST_DATABASE_URL` was configured, and the Docker daemon was unavailable. |
-| Controlled faulty demo-service release and recovery against PostgreSQL | **Not verified** | No Compose service fault/recovery or persisted PostgreSQL results are claimed for this run. Docker reported that its daemon was unavailable. |
-| Issue #9 acceptance status | **Pending verification** | Do not close Issue #9 until the disposable-PostgreSQL scheduled integration test and real Compose failure/recovery rehearsal pass. |
+| 10-second scheduled checks and 2-second request timeout | **Passed** | The scheduled unit test confirms a 2-second timeout and a 10-second cycle using fake timers. Real persisted checks against the faulty demo release were spaced **9.91s** and **10.04s** apart. |
+| Three scheduled failures create exactly one active incident within 35 seconds | **Passed** | Full backend suite passed **42/42**, including the scheduled PostgreSQL integration test. The controlled faulty demo release created one active incident with `failureCount=3` in **23.66s**. |
+| Healthy recovery resolves the same incident and preserves history | **Passed** | Rebuilt the isolated demo service as healthy; the same incident ID became `RESOLVED`, the service returned to `Healthy` with zero consecutive failures, and the incident row remained in history. |
+| Controlled faulty demo-service release and recovery against PostgreSQL | **Passed (isolated test project)** | Used a dedicated Compose project, named volume, network, and image tags. The primary Compose project's database/volume was not used. |
+| Incident/check persistence after API container replacement | **Passed (isolated test project)** | Recreated the API container. All **59** pre-replacement health-check IDs and row values remained; the count became **60** after the new API's startup check. The **2** incident rows and their values were unchanged. |
+| Issue #9 acceptance status | **Acceptance verified locally** | The acceptance criteria were exercised against a disposable PostgreSQL database and controlled faulty/healthy demo releases. GitHub issue state was not changed. |
 
 ## Phase 4 — F4: Logical Backup and Isolated Restore
 
 | Criterion | Status | Actual Evidence |
 |---|---|---|
-| Timestamped logical backup and checksum | **Passed (mocked script test)** | `scripts/tests/backup-restore.test.sh` verifies timestamped dump naming and SHA-256 checksum handling with a mocked `docker` command; no real PostgreSQL backup was run. |
-| Isolated restore, baseline comparison, and overwrite/tamper safety | **Passed (mocked script test)** | The same test exercises two isolated database creations, matching table/ID/value manifests, mismatch rejection, existing-target refusal, and checksum-tamper refusal. The actual PostgreSQL restore remains unverified. |
-| API-container replacement preserves monitoring and incident records | **Not verified** | Requires a running disposable PostgreSQL/Compose environment; no container was replaced during this run. |
-| Issue #12 acceptance status | **Pending verification** | Do not close Issue #12 until the live backup/restore comparison and API replacement rehearsal pass. |
+| Timestamped logical backup and checksum | **Passed (disposable PostgreSQL)** | Created a real custom-format PostgreSQL dump and SHA-256 sidecar from the isolated test database; checksum was validated during restore. The mocked test additionally checks filename, tamper, and refusal paths. |
+| Isolated restore, baseline comparison, and overwrite/tamper safety | **Passed (disposable PostgreSQL)** | Restored to new `releaseguard_restore_…` and `releaseguard_baseline_…` databases. All **7** public tables matched by row count, record-ID digest, and full-row value digest. Mocked tests also verified mismatch, existing-target, and checksum-tamper rejection. |
+| API-container replacement preserves monitoring and incident records | **Passed (disposable PostgreSQL)** | The API container ID changed; existing health-check IDs/values and both incident rows/values remained unchanged. |
+| Issue #12 acceptance status | **Acceptance verified locally** | Isolated backup/restore comparison and API replacement rehearsal passed. GitHub issue state was not changed. |
 
 ## Future / In-Progress Features
 
 | Feature | Status | Notes |
 |---|---|---|
-| F2 — Monitoring engine, incidents & dashboard | **In Progress (runtime acceptance pending)** | Dashboard and backend implementation exist. Timer-driven unit tests pass; Issue #9 still needs the disposable-PostgreSQL scheduled failure/recovery test and controlled demo-service rehearsal recorded above. |
+| F2 — Monitoring engine, incidents & dashboard | **Acceptance verified locally** | Timer/timeout tests, PostgreSQL integration tests, controlled faulty release detection, recovery, and API-replacement persistence passed in the isolated verification project. GitHub issue state was not changed. |
 | F3 — GitHub Actions CI, smoke checks & faulty PR test | **In Progress (Basic CI + auth DB tests)** | Passing today: checkout, Node 22, `npm ci`, disposable Postgres + migrations, backend lint/build/test, frontend lint/test/build, demo-service build, `docker compose config`. **Missing F3 items (Issue #11):** Hadolint step, `docker compose build`, full 5-service Compose startup & bounded readiness wait (≤120s), Nginx smoke tests (`healthcheck.sh` + `auth-smoke-test.sh`), failure log artifact upload (`if: failure()`), container cleanup (`if: always()`), and deliberately faulty PR test. |
-| F4 — Persistence replacement test, `backup.sh` & `restore.sh` | **In Progress (live verification pending)** | Backup/restore tooling and mocked safety tests are present; real PostgreSQL restore and API-container replacement are not yet verified. |
+| F4 — Persistence replacement test, `backup.sh` & `restore.sh` | **Acceptance verified locally** | Live logical backup, checksum, isolated restore comparison, and API-container replacement passed against the disposable verification project. GitHub issue state was not changed. |
 | F5 — Versioned faulty release, `rollback.sh` & independent rehearsal | **Pending** | Phase 5 (script exits `1` as scaffold) |
 | Trivy image security scan & Hadolint execution | **Not verified** | Not installed/executed in this environment; planned for CI / Phase 6 |
 | Real-world pilot testing (29 Dec & 2 Jan) | **Pending** | Tracked in `docs/user-testing.md` |
