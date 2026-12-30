@@ -1,6 +1,6 @@
 # ReleaseGuard — User Testing & Pilot Feedback Log
 
-> **Status:** **TEMPLATE — No participants recruited or sessions completed yet.**  
+> **Status (2026-12-30):** The product owner reports that the first pilot was completed. No participant/session details, consent record, timings, observations, or feedback were supplied for this log, so no results are claimed here.
 > Planned schedule per PRD v1.3:
 > - Outreach & recruitment: 21–23 December 2026 (2–3 student developers)
 > - First supervised MVP trial: 29 December 2026
@@ -8,6 +8,14 @@
 > - Consolidated evidence: 3 January 2027
 >
 > *Do not fabricate participants, timings, quotes, or feedback. Store consented testimonials and exposure artifacts in `docs/feedback/`.*
+
+---
+
+## Pilot Evidence Status — 2026-12-30
+
+- **Completion reported:** Yes, by the product owner.
+- **Evidence received for this log:** None beyond completion; participant identifiers, consent, environment, task completion times, observations, and feedback remain unverified and are not recorded as results.
+- **Next step:** Add a session entry below only from genuine notes supplied by the facilitator, with consent and anonymisation respected.
 
 ---
 

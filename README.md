@@ -254,5 +254,6 @@ All contributors must follow [CONTRIBUTING.md](CONTRIBUTING.md):
 - [Troubleshooting Guide](docs/TROUBLESHOOTING.md)
 - [Technical Decisions](docs/decisions.md)
 - [Evidence Checklist](docs/EVIDENCE_CHECKLIST.md)
+- [Frontend Testing](docs/FRONTEND_TESTING.md)
 - [User Testing Template](docs/user-testing.md)
 - [Contributing Guide](CONTRIBUTING.md)
