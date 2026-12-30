@@ -22,13 +22,13 @@ See [docs/PROBLEM_STATEMENT.md](docs/PROBLEM_STATEMENT.md) for the full problem 
 
 | ID | Feature | Priority | Status |
 |---|---|---|---|
-| **F1** | One-command Docker Compose deployment, Nginx routing, service readiness and diagnostic logs | Must | **Merged to `main` (PR #2)** — second-person ≤ 5 min fresh-clone rehearsal pending |
-| **F2** | Application health monitoring, status dashboard and incident recording | Must | Pending (Phase 2) |
-| **F3** | GitHub Actions CI, automated tests, image builds and full-stack smoke checks | Must | **In progress (basic CI foundation in progress; full-stack smoke, failure testing & log retention pending)** |
-| **F4** | PostgreSQL persistence, logical backup and isolated restoration | Must | Pending (Phase 4 — `scripts/backup.sh` and `scripts/restore.sh` are scaffolds) |
-| **F5** | Versioned releases, documented manual rollback and verified recovery | Must | Pending (Phase 5 — `scripts/rollback.sh` is a scaffold) |
+| **F1** | One-command Docker Compose deployment, Nginx routing, service readiness and diagnostic logs | Must | **Merged & locally verified (PR #2, PR #26)** — second-person ≤ 5 min fresh-clone rehearsal pending |
+| **F2** | Application health monitoring, status dashboard and incident recording | Must | **Merged & live API verified (PR #27, #29, #34, #35)** — controlled faulty-release incident timing (≤ 35s) still pending |
+| **F3** | GitHub Actions CI, automated tests, image builds and full-stack smoke checks | Must | **In progress** (basic CI + disposable Postgres tests passing; Hadolint, full-stack Compose smoke, failure log retention & faulty PR test pending) |
+| **F4** | PostgreSQL persistence, logical backup and isolated restoration | Must | Pending (`scripts/backup.sh` and `scripts/restore.sh` are scaffolds) |
+| **F5** | Versioned releases, documented manual rollback and verified recovery | Must | Pending (`scripts/rollback.sh` is a scaffold) |
 
-*Note: Authentication was added as a mentor-directed integration (issues #4, #5, #6) without altering previously submitted PRD v1.3 (`docs/PRD.md`). Formal PRD scope approval update remains pending documentation. It uses PostgreSQL-backed sessions (`HttpOnly`, `SameSite=Lax` cookie scoped to `/api/auth`), automatic `prisma migrate deploy` on API startup, and Nginx `Cache-Control: no-store` headers for `/api/auth/`.*
+*Note: Authentication was added as a mentor-directed integration (issues #4, #5, #6; PRs #23–#25) without altering previously submitted PRD v1.3 (`docs/PRD.md`). Formal PRD scope approval update remains pending documentation. It uses PostgreSQL-backed sessions (`HttpOnly`, `SameSite=Lax` cookie scoped to `/api`), automatic `prisma migrate deploy` on API startup, and Nginx `Cache-Control: no-store` headers for `/api/auth/`.*
 
 ---
 
@@ -54,8 +54,8 @@ Five Docker Compose services on a dedicated internal network (`releaseguard-net`
 | Service | Internal Port | Host Port | Image | Purpose |
 |---|---|---|---|---|
 | `nginx` | `80` | `127.0.0.1:8080:80` | `nginx:1.27-alpine` | Single entry point & reverse proxy (`/` → `frontend:80`, `/api/` → `api:3000`, prefix preserved) |
-| `frontend` | `80` | None | `releaseguard-frontend:phase1` | React + TypeScript + Vite + Tailwind Phase 1 status screen |
-| `api` | `3000` | None | `releaseguard-api:phase1` | Express + TypeScript + Prisma API (`/api/health`, `/api/ready`) |
+| `frontend` | `80` | None | `releaseguard-frontend:phase1` | React + TypeScript + Vite + Tailwind auth pages & live monitoring dashboard |
+| `api` | `3000` | None | `releaseguard-api:phase1` | Express + TypeScript + Prisma API (`/api/health`, `/api/ready`, `/api/auth/*`, `/api/status`, `/api/services`, `/api/incidents`) + 10s monitor loop |
 | `postgres` | `5432` | None | `postgres:16.8-alpine` | PostgreSQL with named volume `pgdata` & secret file auth |
 | `demo-service` | `8080` | None | `releaseguard-demo:good-v1` | Controlled demo app (`/live`, `/health`, `/version`, initial `1.0.0`) |
 
