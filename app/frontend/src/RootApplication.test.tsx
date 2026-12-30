@@ -94,7 +94,7 @@ describe("RootApplication authentication & protected routes", () => {
     expect(
       await screen.findByText("Your session expired. Please sign in again.")
     ).toBeInTheDocument();
-    expect(window.location.pathname).toBe("/login");
+    await waitFor(() => expect(window.location.pathname).toBe("/login"));
   });
 
   it("restores authenticated session and redirects /login to /", async () => {
