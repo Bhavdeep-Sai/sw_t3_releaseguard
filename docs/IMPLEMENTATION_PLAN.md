@@ -5,7 +5,7 @@
 > **Faculty Mentor:** Anubhav  
 > **Authoritative Source:** ReleaseGuard PRD v1.3 (`docs/PRD.md`, 21 December 2026)  
 > **Build & Delivery Window:** 21 December 2026 – 3 January 2027 (14 calendar days)  
-> **Plan Status:** Phase 1 (F1) merged to `main` (PR #2). Second-person fresh-clone startup rehearsal remains pending. Phases 2–6 not yet started.
+> **Plan Status (updated 30 Dec 2026):** **F1** (PR #2, #26), mentor-directed **authentication** (PR #23–#25), and **F2** monitoring/dashboard/incidents (PR #27, #29, #34, #35) are merged to `main` and live-verified locally. **Pending:** second-person fresh-clone startup rehearsal (≤ 5 min), controlled faulty-release incident timing (≤ 35s), remaining **F3** full-stack CI requirements (Issue #11), **F4** backup/restore scripts, **F5** versioned faulty release & rollback rehearsal, and pilot feedback.
 
 ---
 
