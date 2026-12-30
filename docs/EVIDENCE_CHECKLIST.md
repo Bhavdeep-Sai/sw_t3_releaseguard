@@ -1,7 +1,7 @@
 # ReleaseGuard — Evidence Checklist
 
 > Status legend: **Passed** | **Failed** | **Pending** | **Not verified**  
-> Last updated: 2026-12-28 (PR #27 dashboard review, F2 API contract finalized, F3 CI gap audit)
+> Last updated: 2026-12-30 (monitoring scheduler tests and F4 backup/restore tooling added; live-service and database acceptance still pending)
 
 ---
 
@@ -34,19 +34,37 @@
 | Full-stack register, duplicate (409), invalid login (401), valid login (200), `/api/auth/me` (200), logout (200), post-logout reject (401) | **Passed** | `scripts/auth-smoke-test.sh` passed all 14 assertions (`exit 0`). |
 | Session persists across `api` container replacement | **Passed** | Recreated `api` (`docker compose up -d --force-recreate api --wait`); `/api/auth/me` remained HTTP `200` before logout and `401` after logout. |
 | Frontend auth state, protected routes, expired session & logout unit tests | **Passed** | `app/frontend`: `npm test` passed **20/20** tests (3 test files); `npm run lint` & `npm run build` passed. |
-| Backend unit & lint/build checks | **Passed** | `app/api`: `npm run lint`, `npm run build` passed; `npm test` passed `5/5` (13 DB tests skipped locally without `AUTH_TEST_DATABASE_URL`; executed in GitHub Actions). |
+| Backend unit & lint/build checks | **Passed** | On 2026-12-30, `app/api`: `npm run lint`, `npm run build`, and `npm test` passed; Vitest reported **26 passed, 16 skipped** because database integration tests require `AUTH_TEST_DATABASE_URL`. |
 | GitHub Actions `Verify Application` required status check in `protect-main` ruleset | **Pending (Admin task)** | Ruleset `protect-main` enforces PR + 1 approval, but does not yet list `Verify Application` under `required_status_checks`. |
 | Interactive manual browser walkthrough of UI | **Not verified** | Automated HTTP smoke + Vitest/Testing Library tests executed; visual browser click-through pending reviewer check. |
 
 ---
 
+## Phase 2 — F2: Monitoring and Incident Recovery (Issue #9)
+
+| Criterion | Status | Actual Evidence |
+|---|---|---|
+| 10-second scheduled checks and 2-second request timeout | **Passed (automated unit test)** | `app/api/src/__tests__/monitoring.test.ts` exercises `MonitoringEngine.start()` with fake timers, confirms the first scheduled request times out at 2 seconds, and confirms the next cycle runs at 10 seconds. |
+| Three scheduled failures create exactly one active incident; healthy recovery resolves it | **Not verified (database integration added)** | `app/api/src/__tests__/monitoring.integration.test.ts` now drives the actual scheduler against a controlled local HTTP service and checks persisted failure, incident, and recovery history. The integration suite was skipped here: no `AUTH_TEST_DATABASE_URL` was configured, and the Docker daemon was unavailable. |
+| Controlled faulty demo-service release and recovery against PostgreSQL | **Not verified** | No Compose service fault/recovery or persisted PostgreSQL results are claimed for this run. Docker reported that its daemon was unavailable. |
+| Issue #9 acceptance status | **Pending verification** | Do not close Issue #9 until the disposable-PostgreSQL scheduled integration test and real Compose failure/recovery rehearsal pass. |
+
+## Phase 4 — F4: Logical Backup and Isolated Restore
+
+| Criterion | Status | Actual Evidence |
+|---|---|---|
+| Timestamped logical backup and checksum | **Passed (mocked script test)** | `scripts/tests/backup-restore.test.sh` verifies timestamped dump naming and SHA-256 checksum handling with a mocked `docker` command; no real PostgreSQL backup was run. |
+| Isolated restore, baseline comparison, and overwrite/tamper safety | **Passed (mocked script test)** | The same test exercises two isolated database creations, matching table/ID/value manifests, mismatch rejection, existing-target refusal, and checksum-tamper refusal. The actual PostgreSQL restore remains unverified. |
+| API-container replacement preserves monitoring and incident records | **Not verified** | Requires a running disposable PostgreSQL/Compose environment; no container was replaced during this run. |
+| Issue #12 acceptance status | **Pending verification** | Do not close Issue #12 until the live backup/restore comparison and API replacement rehearsal pass. |
+
 ## Future / In-Progress Features
 
 | Feature | Status | Notes |
 |---|---|---|
-| F2 — Monitoring engine, incidents & dashboard | **In Progress (Dashboard merged; backend pending)** | Frontend dashboard merged in **PR #27** (Issue #10 closed). `docs/API_CONTRACT.md` finalized against `app/frontend/src/monitoring/monitoringApi.ts`. Backend issues **#8** (monitoring models/scheduler/API) and **#9** (incident detection/recovery) remain **Pending** (cookie path must widen from `/api/auth` to `/api`). |
+| F2 — Monitoring engine, incidents & dashboard | **In Progress (runtime acceptance pending)** | Dashboard and backend implementation exist. Timer-driven unit tests pass; Issue #9 still needs the disposable-PostgreSQL scheduled failure/recovery test and controlled demo-service rehearsal recorded above. |
 | F3 — GitHub Actions CI, smoke checks & faulty PR test | **In Progress (Basic CI + auth DB tests)** | Passing today: checkout, Node 22, `npm ci`, disposable Postgres + migrations, backend lint/build/test, frontend lint/test/build, demo-service build, `docker compose config`. **Missing F3 items (Issue #11):** Hadolint step, `docker compose build`, full 5-service Compose startup & bounded readiness wait (≤120s), Nginx smoke tests (`healthcheck.sh` + `auth-smoke-test.sh`), failure log artifact upload (`if: failure()`), container cleanup (`if: always()`), and deliberately faulty PR test. |
-| F4 — Persistence replacement test, `backup.sh` & `restore.sh` | **Pending** | Phase 4 (scripts exit `1` as scaffolds) |
+| F4 — Persistence replacement test, `backup.sh` & `restore.sh` | **In Progress (live verification pending)** | Backup/restore tooling and mocked safety tests are present; real PostgreSQL restore and API-container replacement are not yet verified. |
 | F5 — Versioned faulty release, `rollback.sh` & independent rehearsal | **Pending** | Phase 5 (script exits `1` as scaffold) |
 | Trivy image security scan & Hadolint execution | **Not verified** | Not installed/executed in this environment; planned for CI / Phase 6 |
 | Real-world pilot testing (29 Dec & 2 Jan) | **Pending** | Tracked in `docs/user-testing.md` |

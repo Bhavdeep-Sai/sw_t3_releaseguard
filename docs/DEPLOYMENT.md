@@ -103,7 +103,7 @@ docker compose down
 
 ## 7. Known Phase 1 Limitations
 
-- The frontend displays live Phase 1 infrastructure status (`/api/health` and `/api/ready`); the full monitoring dashboard arrives in Phase 2 (F2).
-- `api` uses a minimal `SystemMeta` Prisma model solely so client generation succeeds; monitoring, incident, and release tables arrive in Phase 2 (F2).
-- Backup (`scripts/backup.sh`), restore (`scripts/restore.sh`), rollback (`scripts/rollback.sh`), and GitHub Actions CI (`.github/workflows/ci.yml`) remain pending for Phases 3–5.
+- The frontend includes the Phase 2 monitoring dashboard; controlled scheduled-failure and recovery acceptance evidence is tracked in `docs/EVIDENCE_CHECKLIST.md`.
+- The API includes Prisma monitoring and incident models. Release metadata remains part of Phase 5 (F5).
+- Logical backup and isolated restore scripts are implemented; live PostgreSQL restoration and API-container replacement verification remain pending. Rollback (`scripts/rollback.sh`) and remaining GitHub Actions CI work also remain pending.
 - A second team member must still complete the timed fresh-clone startup rehearsal (target ≤ 5 minutes).
