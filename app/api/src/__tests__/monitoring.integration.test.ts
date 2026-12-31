@@ -1,6 +1,8 @@
+import { createServer } from "node:http";
 import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { getApprovedEndpoints } from "../monitoring/config.js";
+import { MonitoringEngine } from "../monitoring/engine.js";
 import { createPrismaMonitoringRepository } from "../monitoring/repository.js";
 
 const databaseUrl = process.env.AUTH_TEST_DATABASE_URL;
@@ -16,6 +18,19 @@ function isDisposableDatabase(url: string | undefined): boolean {
   } catch {
     return false;
   }
+}
+
+async function waitFor(
+  predicate: () => Promise<boolean>,
+  description: string,
+  timeoutMs = 45_000
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await predicate()) return;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error(`Timed out waiting for ${description}.`);
 }
 
 const describeWithDisposableDatabase = isDisposableDatabase(databaseUrl)
@@ -159,4 +174,76 @@ describeWithDisposableDatabase("Monitoring persistence with disposable PostgreSQ
       })
     ).toBe(1);
   });
+
+  it("schedules real checks, opens one incident after three failures, and resolves it on recovery", async () => {
+    let healthy = false;
+    const server = createServer((_request, response) => {
+      response.writeHead(healthy ? 200 : 503).end();
+    });
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", resolve);
+    });
+
+    const address = server.address();
+    if (!address || typeof address === "string") {
+      throw new Error("The controlled health service did not bind to a TCP port.");
+    }
+
+    const endpoint = {
+      name: "controlled-health-service",
+      url: `http://127.0.0.1:${address.port}/health`,
+    };
+    const repository = createPrismaMonitoringRepository(prisma);
+    const engine = new MonitoringEngine(repository, [endpoint]);
+
+    try {
+      const monitoringStartedAt = Date.now();
+      engine.start();
+
+      await waitFor(
+        async () =>
+          (await prisma.healthCheck.count({
+            where: { status: "Unhealthy" },
+          })) >= 3,
+        "three scheduled unhealthy checks"
+      );
+
+      const activeIncidents = await prisma.incident.findMany({
+        where: { status: "ACTIVE" },
+      });
+      expect(activeIncidents).toHaveLength(1);
+      expect(activeIncidents[0]).toMatchObject({
+        failureCount: 3,
+        triggerError: "HTTP 503",
+      });
+      expect(Date.now() - monitoringStartedAt).toBeLessThanOrEqual(35_000);
+
+      healthy = true;
+      await waitFor(
+        async () =>
+          (await prisma.incident.count({ where: { status: "RESOLVED" } })) === 1,
+        "the scheduled recovery check to resolve the incident"
+      );
+
+      expect(await prisma.healthCheck.count()).toBe(4);
+      expect(await prisma.incident.count()).toBe(1);
+      expect(
+        await prisma.incident.count({ where: { status: "ACTIVE" } })
+      ).toBe(0);
+      expect(
+        await prisma.incident.count({ where: { status: "RESOLVED" } })
+      ).toBe(1);
+      expect(
+        await prisma.monitoredService.findFirst({
+          where: { url: endpoint.url },
+        })
+      ).toMatchObject({ currentStatus: "Healthy", consecutiveFailures: 0 });
+    } finally {
+      await engine.stop();
+      await new Promise<void>((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+      });
+    }
+  }, 50_000);
 });

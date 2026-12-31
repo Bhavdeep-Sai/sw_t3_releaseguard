@@ -3,7 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../app.js";
 import { getApprovedEndpoints } from "../monitoring/config.js";
 import { performHealthCheck } from "../monitoring/check.js";
-import { MonitoringEngine } from "../monitoring/engine.js";
+import {
+  MONITOR_INTERVAL_MS,
+  MONITOR_TIMEOUT_MS,
+  MonitoringEngine,
+} from "../monitoring/engine.js";
 import type {
   MonitoringRepository,
   MonitoredServiceRecord,
@@ -204,6 +208,62 @@ describe("monitoring configuration and checks", () => {
 
     releaseSynchronization();
     await Promise.all([firstCycle, secondCycle]);
+  });
+
+  it("runs scheduled checks every 10 seconds with a 2-second request timeout", async () => {
+    vi.useFakeTimers();
+    const repository: MonitoringRepository = {
+      synchronizeApprovedServices: vi.fn().mockResolvedValue([monitoredService]),
+      listEnabledServices: vi.fn().mockResolvedValue([monitoredService]),
+      listServiceChecks: vi.fn().mockResolvedValue([]),
+      listIncidents: noIncidents,
+      recordCheck: vi.fn().mockResolvedValue(undefined),
+    };
+    let fetchCalls = 0;
+    const fetcher: typeof fetch = vi.fn((_url, init) => {
+      fetchCalls += 1;
+      if (fetchCalls > 1) {
+        return Promise.resolve(new Response(null, { status: 200 }));
+      }
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () =>
+          reject(new Error("request aborted"))
+        );
+      });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    const engine = new MonitoringEngine(repository, approvedEndpoints);
+
+    try {
+      engine.start();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(repository.recordCheck).not.toHaveBeenCalled();
+      expect(fetcher).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(MONITOR_TIMEOUT_MS - 1);
+      expect(repository.recordCheck).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(repository.recordCheck).toHaveBeenCalledWith(
+        monitoredService.id,
+        expect.objectContaining({
+          status: "Unhealthy",
+          errorMessage: "Request timed out",
+        })
+      );
+      expect(MONITOR_INTERVAL_MS).toBe(10_000);
+
+      await vi.advanceTimersByTimeAsync(
+        MONITOR_INTERVAL_MS - MONITOR_TIMEOUT_MS
+      );
+      expect(repository.synchronizeApprovedServices).toHaveBeenCalledTimes(2);
+      expect(fetcher).toHaveBeenCalledTimes(2);
+    } finally {
+      await engine.stop();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
   });
 });
 

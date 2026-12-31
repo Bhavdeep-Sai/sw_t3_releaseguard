@@ -1,6 +1,6 @@
 # ReleaseGuard — Operations & Recovery Runbook
 
-> **Status:** Startup, health-check, and DB-readiness troubleshooting procedures (Sections 2–5) were **verified locally during Phase 1 (2026-12-21)**. Backup/restore (Section 6) and rollback (Sections 7–8) remain **Pending — NOT YET TESTED**.
+> **Status:** Startup, health-check, and DB-readiness troubleshooting procedures (Sections 2–5) were **verified locally during Phase 1 (2026-12-21)**. Backup/restore and API-container replacement (Section 6) were **verified against an isolated disposable PostgreSQL/Compose project on 2026-12-30**. Rollback (Sections 7–8) remains **Pending — NOT YET TESTED**.
 
 ---
 
@@ -85,9 +85,29 @@ See [docs/TROUBLESHOOTING.md](TROUBLESHOOTING.md) for the full troubleshooting m
 
 ---
 
-## 6. PostgreSQL Backup and Restoration (F4 — Pending)
+## 6. PostgreSQL Backup and Restoration (F4)
 
-*Status: Pending Phase 4 implementation (`scripts/backup.sh` and `scripts/restore.sh` are non-zero scaffolds).*
+`scripts/backup.sh` creates a timestamped custom-format logical backup in `backups/` and a SHA-256 sidecar. The PostgreSQL password is read inside the database container; do not pass it on the command line or include it in logs. The script does not stop services or modify the PostgreSQL data volume.
+
+**Verification (2026-12-30):** A disposable Compose project produced a timestamped backup and checksum; restoration compared all seven public tables' counts, IDs, and row values between isolated baseline and restore databases. Replacing the API container preserved prior health-check IDs/values and incident history. The primary Compose project's database was not used for these tests.
+
+Run from the repository root in Git Bash:
+
+```bash
+scripts/backup.sh
+```
+
+To select another output directory, set `BACKUP_DIR`. Keep backups and checksums private; the dump contains all application data.
+
+Restore only into a new isolated test database. The target must start with `releaseguard_restore_`; the script derives a separate `releaseguard_baseline_` database. It verifies the checksum and PostgreSQL custom-archive structure before creating either database, refuses either database if it already exists, restores the same archive into both databases, and compares each public table's row count, sorted primary-key values, and complete row-value digest. It never restores to `POSTGRES_DB`, drops a database, or overwrites an existing database. Both isolated databases are retained for inspection.
+
+```bash
+BACKUP_FILE='backups/releaseguard-REPLACE_WITH_TIMESTAMP.dump'
+RESTORE_DB="releaseguard_restore_$(date -u +%Y%m%dT%H%M%SZ)"
+scripts/restore.sh "$BACKUP_FILE" "$RESTORE_DB"
+```
+
+Replace the `BACKUP_FILE` value with an existing timestamped dump and choose a unique restore suffix of no more than 41 characters. Verify the printed table-count comparison before treating a restore as successful. The isolated test databases are retained; only remove a database later through an explicitly reviewed, separate cleanup procedure.
 
 ---
 
