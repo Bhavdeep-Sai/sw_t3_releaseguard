@@ -78,7 +78,7 @@ services:
       dockerfile: Dockerfile
       args:
         APP_VERSION: "1.0.0"
-        RELEASE_HEALTH_MODE: "healthy"
+        RELEASE_HEALTH_MODE: "${RELEASE_HEALTH_MODE:-healthy}"
     image: releaseguard-demo:good-v1
     restart: unless-stopped
     networks:

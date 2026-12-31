@@ -17,6 +17,16 @@
 - **Evidence received for this log:** None beyond completion; participant identifiers, consent, environment, task completion times, observations, and feedback remain unverified and are not recorded as results.
 - **Next step:** Add a session entry below only from genuine notes supplied by the facilitator, with consent and anonymisation respected.
 
+## Evidence Update — 2026-12-31
+
+- The first pilot remains **reported as completed**, but the log still has no
+  participant notes, consent record, observations, or feedback to verify.
+- No new participant session was conducted or documented for this update.
+- No user feedback or task timings have been inferred from engineering checks.
+  Add a session entry only after the facilitator provides genuine, consented
+  notes; technical verification results are tracked in
+  [FRONTEND_TESTING.md](./FRONTEND_TESTING.md).
+
 ---
 
 ## Session Summary Template
