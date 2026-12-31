@@ -24,6 +24,12 @@ case "${arguments}" in
   *'pg_dump'*)
     printf 'disposable logical backup fixture'
     ;;
+  *'pg_restore --list'*)
+    if [[ -n "${MOCK_INVALID_ARCHIVE:-}" ]]; then
+      exit 1
+    fi
+    printf 'PostgreSQL custom archive listing\n'
+    ;;
   *"SELECT tablename FROM pg_tables"*)
     printf 'incidents\nmonitored_services\n'
     ;;
@@ -68,6 +74,30 @@ backup_path="$(find "${TEST_DIR}/backups" -maxdepth 1 -type f -name '*.dump' -pr
   cd -- "$(dirname -- "${backup_path}")"
   sha256sum --check --status "$(basename -- "${backup_path}").sha256"
 )
+
+mkdir -p "${TEST_DIR}/invalid-backups"
+if MOCK_INVALID_ARCHIVE=1 BACKUP_DIR="${TEST_DIR}/invalid-backups" \
+  "${SCRIPT_DIR}/backup.sh"; then
+  echo "Backup accepted an invalid PostgreSQL archive." >&2
+  exit 1
+fi
+[[ -z "$(find "${TEST_DIR}/invalid-backups" -maxdepth 1 -type f -print -quit)" ]]
+
+created_before_invalid_archive=0
+if [[ -f "${MOCK_CREATED_DATABASES}" ]]; then
+  created_before_invalid_archive="$(wc -l < "${MOCK_CREATED_DATABASES}" | tr -d '[:space:]')"
+fi
+export MOCK_INVALID_ARCHIVE=1
+if "${SCRIPT_DIR}/restore.sh" "${backup_path}" releaseguard_restore_invalid; then
+  echo "Restore accepted an invalid PostgreSQL archive." >&2
+  exit 1
+fi
+unset MOCK_INVALID_ARCHIVE
+created_after_invalid_archive=0
+if [[ -f "${MOCK_CREATED_DATABASES}" ]]; then
+  created_after_invalid_archive="$(wc -l < "${MOCK_CREATED_DATABASES}" | tr -d '[:space:]')"
+fi
+[[ "${created_before_invalid_archive}" == "${created_after_invalid_archive}" ]]
 
 if "${SCRIPT_DIR}/restore.sh" "${backup_path}" not-a-safe-target 2>/dev/null; then
   echo "Restore accepted a database name outside the isolated prefix." >&2

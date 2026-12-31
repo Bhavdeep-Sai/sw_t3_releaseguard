@@ -35,8 +35,9 @@ assert_status "GET /api/ready" "200" "$(curl -sS --max-time "${TIMEOUT_SECONDS}"
 assert_status "GET /login" "200" "$(curl -sS --max-time "${TIMEOUT_SECONDS}" -o /dev/null -w "%{http_code}" "${BASE_URL}/login")"
 assert_status "GET /register" "200" "$(curl -sS --max-time "${TIMEOUT_SECONDS}" -o /dev/null -w "%{http_code}" "${BASE_URL}/register")"
 
-# 3. Unauthenticated protected route must reject with 401
+# 3. Unauthenticated protected routes must reject with 401
 assert_status "GET /api/auth/me (unauthenticated)" "401" "$(curl -sS --max-time "${TIMEOUT_SECONDS}" -o /dev/null -w "%{http_code}" "${BASE_URL}/api/auth/me")"
+assert_status "GET /api/status (unauthenticated)" "401" "$(curl -sS --max-time "${TIMEOUT_SECONDS}" -o /dev/null -w "%{http_code}" "${BASE_URL}/api/status")"
 
 # 4. Register disposable test user
 reg_status="$(curl -sS --max-time "${TIMEOUT_SECONDS}" -o /dev/null -w "%{http_code}" \
@@ -88,6 +89,18 @@ if ! grep -q "${TEST_EMAIL}" "${me_body}"; then
 fi
 echo "PASS: /api/auth/me returns authenticated user identity"
 rm -f "${me_headers}" "${me_body}"
+
+# 8b. Authenticated GET /api/status returns 200 with demo-service monitoring data
+status_body="$(mktemp)"
+status_code="$(curl -sS --max-time "${TIMEOUT_SECONDS}" -b "${COOKIE_JAR}" -o "${status_body}" -w "%{http_code}" "${BASE_URL}/api/status")"
+assert_status "GET /api/status (authenticated)" "200" "${status_code}"
+if ! grep -q "demo-service" "${status_body}"; then
+  echo "FAIL: /api/status response did not include demo-service" >&2
+  rm -f "${status_body}"
+  exit 1
+fi
+echo "PASS: /api/status returns monitored demo-service"
+rm -f "${status_body}"
 
 # 9. Logout clears session
 logout_status="$(curl -sS --max-time "${TIMEOUT_SECONDS}" -b "${COOKIE_JAR}" -c "${COOKIE_JAR}" -o /dev/null -w "%{http_code}" \

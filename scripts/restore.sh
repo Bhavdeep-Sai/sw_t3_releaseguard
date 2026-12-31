@@ -55,6 +55,11 @@ if [[ "${actual_digest}" != "${expected_digest}" ]]; then
   exit 1
 fi
 
+if ! postgres_validate_dump "${backup_path}"; then
+  echo "ERROR: The backup is not a valid PostgreSQL custom-format archive." >&2
+  exit 1
+fi
+
 source_database="$(postgres_source_database)"
 if [[ "${target_database}" == "${source_database}" ||
   "${baseline_database}" == "${source_database}" ]]; then

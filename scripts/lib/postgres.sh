@@ -37,6 +37,12 @@ postgres_dump() {
   ' > "${output_file}"
 }
 
+postgres_validate_dump() {
+  local backup_path="$1"
+  postgres_exec sh -c 'exec pg_restore --list' releaseguard-pgrestore-list \
+    < "${backup_path}" > /dev/null
+}
+
 postgres_create_database() {
   local database="$1"
   postgres_exec sh -c '

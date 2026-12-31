@@ -33,6 +33,11 @@ cleanup() {
 trap cleanup EXIT
 
 postgres_dump "${temporary_dump}"
+if [[ ! -s "${temporary_dump}" ]]; then
+  echo "ERROR: PostgreSQL produced an empty backup." >&2
+  exit 1
+fi
+postgres_validate_dump "${temporary_dump}"
 digest="$(sha256sum "${temporary_dump}")"
 digest="${digest%% *}"
 printf '%s  %s\n' "${digest}" "${filename}" > "${temporary_checksum}"

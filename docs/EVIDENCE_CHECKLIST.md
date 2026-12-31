@@ -1,7 +1,11 @@
 # ReleaseGuard — Evidence Checklist
 
 > Status legend: **Passed** | **Failed** | **Pending** | **Not verified**  
+<<<<<<< HEAD
 > Last updated: 2026-12-30 (monitoring scheduler tests and F4 backup/restore tooling added; live-service and database acceptance still pending)
+=======
+> Last updated: 2026-12-30 (Live 5-service + F2 monitoring API verification on `main` `918a7ee`)
+>>>>>>> 1faa99e9aa6eb0c0e4f37b5c619ca2e505ef7d1f
 
 ---
 
@@ -64,7 +68,11 @@
 
 | Feature | Status | Notes |
 |---|---|---|
+<<<<<<< HEAD
 | F2 — Monitoring engine, incidents & dashboard | **Acceptance verified locally** | Timer/timeout tests, PostgreSQL integration tests, controlled faulty release detection, recovery, and API-replacement persistence passed in the isolated verification project. GitHub issue state was not changed. |
+=======
+| F2 — Monitoring engine, incidents & dashboard | **Merged & Live-API Verified (partial)** | Merged across **PR #27, #29, #34, #35**. Verified live on 2026-12-30 against latest `main` (`918a7ee`): migrations `20261224100000_add_monitoring` & `20261228100000_add_incidents` applied automatically; unauthenticated `GET /api/status` returned `401`; authenticated `GET /api/status` returned `{ data: { summary: { totalServices: 1, healthyServices: 1, unhealthyServices: 0, unknownServices: 0, activeIncidents: 0 }, services: [demo-service Healthy, HTTP 200, 126ms] } }`; `GET /api/services` returned `1` service; `GET /api/services/:id/checks?limit=5` returned `5` real PostgreSQL rows; `GET /api/incidents` returned `{ data: ... }`. `scripts/healthcheck.sh` & `scripts/auth-smoke-test.sh` both exited `0`. **Still pending:** controlled `demo-service` faulty-release test verifying 1 active incident within 35s and automatic recovery closure. |
+>>>>>>> 1faa99e9aa6eb0c0e4f37b5c619ca2e505ef7d1f
 | F3 — GitHub Actions CI, smoke checks & faulty PR test | **In Progress (Basic CI + auth DB tests)** | Passing today: checkout, Node 22, `npm ci`, disposable Postgres + migrations, backend lint/build/test, frontend lint/test/build, demo-service build, `docker compose config`. **Missing F3 items (Issue #11):** Hadolint step, `docker compose build`, full 5-service Compose startup & bounded readiness wait (≤120s), Nginx smoke tests (`healthcheck.sh` + `auth-smoke-test.sh`), failure log artifact upload (`if: failure()`), container cleanup (`if: always()`), and deliberately faulty PR test. |
 | F4 — Persistence replacement test, `backup.sh` & `restore.sh` | **Acceptance verified locally** | Live logical backup, checksum, isolated restore comparison, and API-container replacement passed against the disposable verification project. GitHub issue state was not changed. |
 | F5 — Versioned faulty release, `rollback.sh` & independent rehearsal | **Pending** | Phase 5 (script exits `1` as scaffold) |

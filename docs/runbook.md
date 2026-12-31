@@ -99,7 +99,7 @@ scripts/backup.sh
 
 To select another output directory, set `BACKUP_DIR`. Keep backups and checksums private; the dump contains all application data.
 
-Restore only into a new isolated test database. The target must start with `releaseguard_restore_`; the script derives a separate `releaseguard_baseline_` database. It verifies the checksum, refuses either database if it already exists, restores the same archive into both databases, and compares each public table's row count, sorted primary-key values, and complete row-value digest. It never restores to `POSTGRES_DB`, drops a database, or overwrites an existing database. Both isolated databases are retained for inspection.
+Restore only into a new isolated test database. The target must start with `releaseguard_restore_`; the script derives a separate `releaseguard_baseline_` database. It verifies the checksum and PostgreSQL custom-archive structure before creating either database, refuses either database if it already exists, restores the same archive into both databases, and compares each public table's row count, sorted primary-key values, and complete row-value digest. It never restores to `POSTGRES_DB`, drops a database, or overwrites an existing database. Both isolated databases are retained for inspection.
 
 ```bash
 BACKUP_FILE='backups/releaseguard-REPLACE_WITH_TIMESTAMP.dump'

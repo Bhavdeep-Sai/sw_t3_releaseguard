@@ -82,7 +82,17 @@ describe("monitoring dashboard", () => {
                   triggerError: "Service unavailable",
                 },
               ],
-              recentlyResolved: [],
+              recentlyResolved: [
+                {
+                  id: "incident-2",
+                  serviceId: "service-1",
+                  status: "RESOLVED",
+                  openedAt: "2026-12-28T03:40:00.000Z",
+                  closedAt: "2026-12-28T03:45:00.000Z",
+                  failureCount: 3,
+                  triggerError: "Connection timed out",
+                },
+              ],
             },
           }),
           { status: 200, headers: { "Content-Type": "application/json" } }
@@ -92,7 +102,7 @@ describe("monitoring dashboard", () => {
 
     render(<App />);
 
-    expect(await screen.findByText("Checkout API")).toBeInTheDocument();
+    expect(await screen.findAllByText("Checkout API")).toHaveLength(2);
     expect(screen.getAllByText("Catalog API").length).toBeGreaterThan(0);
     expect(screen.getByText("Search API")).toBeInTheDocument();
     expect(screen.getByLabelText("Total services: 3")).toBeInTheDocument();
@@ -101,6 +111,71 @@ describe("monitoring dashboard", () => {
     expect(screen.getByLabelText("Unknown: 1")).toBeInTheDocument();
     expect(screen.getByText("Unknown", { selector: "span" })).toBeInTheDocument();
     expect(screen.getByText("HTTP 503")).toBeInTheDocument();
+    expect(screen.getByText("ACTIVE")).toBeInTheDocument();
+    expect(screen.getByText("RESOLVED")).toBeInTheDocument();
+    expect(screen.getAllByText("Recovered", { selector: "dt" })).toHaveLength(2);
+  });
+
+  it("notifies the application when the monitoring session expires", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            error: {
+              code: "SESSION_EXPIRED",
+              message: "Your session has expired. Sign in again.",
+            },
+          }),
+          { status: 401 }
+        )
+      )
+    );
+    const onSessionExpired = vi.fn();
+
+    render(<App onSessionExpired={onSessionExpired} />);
+
+    await waitFor(() => expect(onSessionExpired).toHaveBeenCalledOnce());
+    expect(
+      screen.queryByText("Monitoring API unavailable")
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows a loading state until the monitoring response arrives", async () => {
+    let resolveResponse!: (response: Response) => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveResponse = resolve;
+          })
+      )
+    );
+
+    render(<App />);
+
+    expect(screen.getByText("Loading application status...")).toBeInTheDocument();
+    resolveResponse(
+      new Response(
+        JSON.stringify({
+          generatedAt: "2026-12-30T00:00:00.000Z",
+          pollIntervalSeconds: 10,
+          summary: {
+            totalServices: 0,
+            healthyServices: 0,
+            unhealthyServices: 0,
+            unknownServices: 0,
+            activeIncidents: 0,
+          },
+          services: [],
+          incidents: { active: [], recentlyResolved: [] },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+
+    expect(await screen.findByText("No monitored services")).toBeInTheDocument();
   });
 
   it("shows an API failure state and supports manual retry", async () => {
