@@ -111,16 +111,56 @@ Replace the `BACKUP_FILE` value with an existing timestamped dump and choose a u
 
 ---
 
-## 7. Known-Good Image Rollback (F5 — Pending)
+## 7. Versioned Release Management & Manual Rollback (F5 — Implemented)
 
-*Status: Pending Phase 5 implementation (`scripts/rollback.sh` is a non-zero scaffold).*
+### 7.1 Release Metadata (`docs/releases.json`)
+Each release entry records: `id`, `imageName`, `imageTag`, `imageDigest` (when available), `commitId`, `expectedVersion`, `healthMode`, `compatible`, `createdAt`, `status`, `knownGood`, and `faulty`.
 
-1. Confirm database compatibility first. If uncertain, **STOP** rather than deleting or resetting PostgreSQL.
-2. Check recorded known-good release metadata.
-3. Update `demo-service` to the compatible known-good versioned image (`releaseguard-demo:good-v1`).
+- Known-good baseline: `demo-good-v1` → `releaseguard-demo:good-v1` (`1.0.0`, `healthy`)
+- Faulty simulation release: `demo-bad-v1` → `releaseguard-demo:bad-v1` (`1.1.0-faulty`, `faulty`)
+
+### 7.2 Building & Simulating a Controlled Faulty Release (Local Dev Only)
+1. Confirm baseline `/live`, `/health`, and `/version` (`1.0.0`) are healthy.
+2. Build the faulty release image:
+   ```bash
+   docker build -t releaseguard-demo:bad-v1 \
+     --build-arg APP_VERSION=1.1.0-faulty \
+     --build-arg RELEASE_HEALTH_MODE=faulty \
+     ./app/demo-service
+   ```
+3. Deploy the faulty image without touching PostgreSQL or `pgdata`:
+   ```bash
+   DEMO_IMAGE=releaseguard-demo:bad-v1 docker compose up -d --no-build --wait demo-service
+   ```
+4. Confirm `/live` remains `200`, `/health` returns `503`, and after 3 consecutive checks (~30s) ReleaseGuard opens one `ACTIVE` incident.
+
+### 7.3 Executing Safe Manual Rollback
+1. **Confirm database compatibility first.** If uncertain, **STOP** and investigate rather than deleting or resetting PostgreSQL.
+2. Run the rollback script (target: **< 2 minutes**):
+   ```bash
+   bash scripts/rollback.sh --target demo-good-v1 --timeout 120
+   ```
+   Omit `--target` to automatically select the latest compatible `knownGood: true, faulty: false` release. Optionally pass `--record-file <path>` to append a JSON rollback log entry.
+3. Safety guarantees: `scripts/rollback.sh` never runs `docker compose down -v`, never deletes `pgdata`, rejects missing/invalid manifests, rejects incompatible or faulty targets, checks local image existence (preferring digest when present), and compares pre- vs post-rollback PostgreSQL table row counts.
 
 ---
 
-## 8. Recovery Verification (F5 — Pending)
+## 8. Post-Rollback Verification & Troubleshooting (F5)
 
-*Status: Pending Phase 5 implementation and independent rehearsal.*
+`scripts/rollback.sh` automatically verifies:
+- `demo-service` `/live` returns healthy JSON (`200`).
+- `demo-service` `/health` returns `"status":"healthy"` (`200`).
+- `demo-service` `/version` matches `expectedVersion` (`1.0.0`).
+- PostgreSQL responds and pre-existing row counts across all `public` tables did not decrease.
+- Actual elapsed rollback duration is printed (`< 120s` target).
+
+After rollback, wait up to 15 seconds for the in-process 10s monitor loop to record a healthy check and transition the active incident to `RESOLVED`.
+
+| Failure | Likely Cause | Action |
+|---|---|---|
+| `image not found locally` | Known-good image tag/digest missing | Rebuild/tag the verified release image before re-running rollback. |
+| `incompatible` / `not a verified known-good` | Wrong target ID passed | Check `docs/releases.json` and choose a compatible `knownGood: true` entry. |
+| `version_mismatch` | Image tag points to unexpected version | Inspect `docker image inspect` and confirm the tag matches `expectedVersion`. |
+| `db_data_loss` or `db_unavailable` | Database problem during rollback | Stop immediately and investigate `docker compose logs postgres`; never run `down -v`. |
+
+*Note: Independent second-person timed rollback rehearsal (< 2 min) remains **Pending** until executed by another team member.*

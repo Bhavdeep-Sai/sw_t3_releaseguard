@@ -1,11 +1,7 @@
 # ReleaseGuard — Evidence Checklist
 
 > Status legend: **Passed** | **Failed** | **Pending** | **Not verified**  
-<<<<<<< HEAD
-> Last updated: 2026-12-30 (monitoring scheduler tests and F4 backup/restore tooling added; live-service and database acceptance still pending)
-=======
-> Last updated: 2026-12-30 (Live 5-service + F2 monitoring API verification on `main` `918a7ee`)
->>>>>>> 1faa99e9aa6eb0c0e4f37b5c619ca2e505ef7d1f
+> Last updated: 2026-12-31 (Phase 4: live Playwright 9/9 E2E, screenshots & 20-run warm p95 verified)
 
 ---
 
@@ -40,7 +36,7 @@
 | Frontend auth state, protected routes, expired session & logout unit tests | **Passed** | `app/frontend`: `npm test` passed **20/20** tests (3 test files); `npm run lint` & `npm run build` passed. |
 | Backend unit & lint/build checks | **Passed** | On 2026-12-30, `app/api`: `npm run lint`, `npm run build`, and `npm test` passed; Vitest reported **26 passed, 16 skipped** because database integration tests require `AUTH_TEST_DATABASE_URL`. |
 | GitHub Actions `Verify Application` required status check in `protect-main` ruleset | **Pending (Admin task)** | Ruleset `protect-main` enforces PR + 1 approval, but does not yet list `Verify Application` under `required_status_checks`. |
-| Interactive manual browser walkthrough of UI | **Not verified** | Automated HTTP smoke + Vitest/Testing Library tests executed; visual browser click-through pending reviewer check. |
+| Interactive manual browser walkthrough of UI | **Passed (automated Playwright Chromium)** | All 9 Playwright scenarios executed against live Nginx + API + PostgreSQL stack (`9 passed, 0 failed, 0 skipped`, `5.3s`). Genuine screenshots saved in `docs/images/`. See `docs/evidence/E2E-results.md`. |
 
 ---
 
@@ -68,13 +64,13 @@
 
 | Feature | Status | Notes |
 |---|---|---|
-<<<<<<< HEAD
-| F2 — Monitoring engine, incidents & dashboard | **Acceptance verified locally** | Timer/timeout tests, PostgreSQL integration tests, controlled faulty release detection, recovery, and API-replacement persistence passed in the isolated verification project. GitHub issue state was not changed. |
-=======
-| F2 — Monitoring engine, incidents & dashboard | **Merged & Live-API Verified (partial)** | Merged across **PR #27, #29, #34, #35**. Verified live on 2026-12-30 against latest `main` (`918a7ee`): migrations `20261224100000_add_monitoring` & `20261228100000_add_incidents` applied automatically; unauthenticated `GET /api/status` returned `401`; authenticated `GET /api/status` returned `{ data: { summary: { totalServices: 1, healthyServices: 1, unhealthyServices: 0, unknownServices: 0, activeIncidents: 0 }, services: [demo-service Healthy, HTTP 200, 126ms] } }`; `GET /api/services` returned `1` service; `GET /api/services/:id/checks?limit=5` returned `5` real PostgreSQL rows; `GET /api/incidents` returned `{ data: ... }`. `scripts/healthcheck.sh` & `scripts/auth-smoke-test.sh` both exited `0`. **Still pending:** controlled `demo-service` faulty-release test verifying 1 active incident within 35s and automatic recovery closure. |
->>>>>>> 1faa99e9aa6eb0c0e4f37b5c619ca2e505ef7d1f
-| F3 — GitHub Actions CI, smoke checks & faulty PR test | **In Progress (Basic CI + auth DB tests)** | Passing today: checkout, Node 22, `npm ci`, disposable Postgres + migrations, backend lint/build/test, frontend lint/test/build, demo-service build, `docker compose config`. **Missing F3 items (Issue #11):** Hadolint step, `docker compose build`, full 5-service Compose startup & bounded readiness wait (≤120s), Nginx smoke tests (`healthcheck.sh` + `auth-smoke-test.sh`), failure log artifact upload (`if: failure()`), container cleanup (`if: always()`), and deliberately faulty PR test. |
-| F4 — Persistence replacement test, `backup.sh` & `restore.sh` | **Acceptance verified locally** | Live logical backup, checksum, isolated restore comparison, and API-container replacement passed against the disposable verification project. GitHub issue state was not changed. |
-| F5 — Versioned faulty release, `rollback.sh` & independent rehearsal | **Pending** | Phase 5 (script exits `1` as scaffold) |
-| Trivy image security scan & Hadolint execution | **Not verified** | Not installed/executed in this environment; planned for CI / Phase 6 |
-| Real-world pilot testing (29 Dec & 2 Jan) | **Pending** | Tracked in `docs/user-testing.md` |
+| F2 — Monitoring engine, incidents & dashboard | **Acceptance verified locally** | Merged across **PR #27, #29, #34, #35**. Live API verification on 2026-12-30 (`918a7ee`) confirmed migrations applied, unauth `401`, auth `200` on `/api/status`, `/api/services`, `/api/services/:id/checks?limit=5`, and `/api/incidents`. Timer/timeout tests, PostgreSQL integration tests (**42/42** in CI), controlled faulty release detection (`failureCount=3` in **23.66s**), recovery resolution, and API-replacement persistence passed in the isolated verification project. |
+| F3 — GitHub Actions CI, smoke checks & faulty PR test | **In Progress (Local Trivy & failure-guard passed; remote faulty PR pending)** | PR #39 merged: `Verify Application` runs Hadolint, disposable Postgres + migrations, lint/build/tests, `docker compose build`, 5-service startup, port check, Nginx smoke tests, failure log upload, and `if: always()` cleanup. **Phase 3 additions (local):** Trivy (`aquasec/trivy:0.58.1`) JSON + SARIF scanning + CRITICAL gate added to `.github/workflows/ci.yml` (`trivy-security-reports-<run_id>`, 14-day retention) and controlled `CI_SIMULATE_FAILURE` guard verified locally (`exit 0` normal, `exit 1` injected). See `docs/evidence/F3-failure-injection.md` & `docs/GITHUB_BRANCH_PROTECTION.md`. **Still pending:** remote push & deliberately faulty PR test; adding `Verify Application` to `protect-main`. |
+| F4 — Persistence replacement test, `backup.sh` & `restore.sh` | **Acceptance verified locally** | Live logical backup, SHA-256 checksum, isolated dual-DB restore comparison (7 tables), and API-container replacement passed against the disposable verification project. Mocked unit suite `scripts/tests/backup-restore.test.sh` passed (`exit 0`). |
+| F5 — Versioned faulty release, `rollback.sh` & independent rehearsal | **In Progress (Local rehearsal passed; independent rehearsal pending)** | `docs/releases.json` (`good-v1`: `sha256:364f1c54…f277`, `bad-v1`: `sha256:67c7a5b3…752`), `scripts/rollback.sh`, and `scripts/tests/rollback.test.sh` (**12/12 passed**). Live rehearsal on 2026-12-31: baseline `users=6, health_checks=13, incidents=0`; deployed `bad-v1` (`1.1.0-faulty`, `/live` `200`, `/health` `503`); monitor opened **1 `ACTIVE` incident** in **15.3s**; `scripts/rollback.sh --target demo-good-v1` restored `1.0.0` in **10s** (`< 120s` target); monitor resolved incident (`active=0, resolved=1`); final `users=6, health_checks=17, incidents=1`, `/version` `1.0.0`, `/health` `200`. **Still pending:** independent second-person timed rollback rehearsal (< 2 min). |
+| Trivy image security scan & remediation | **Passed (local hardened scans)** | After `apk upgrade --no-cache` and removing unused bundled `npm`/`npx` from Node runtime images: `releaseguard-frontend:phase1` = **0** CVEs, `releaseguard-demo:good-v1` = **0** CVEs, `releaseguard-api:phase1` = **8** CVEs (**0 CRIT, 2 HIGH** transitive Express deps documented with expiry `2027-01-15` in `docs/SECURITY_SCANNING.md`). Total dropped **404 → 8** (CRIT **5 → 0**). |
+| Live Playwright E2E (all 9 scenarios) & screenshots | **Passed** | `app/frontend/e2e/monitoring.spec.ts` run against live 5-service stack: **9 passed, 0 failed, 0 skipped (`5.3s`)**. Controlled lifecycle verified (`good-v1` Healthy → `bad-v1` Unhealthy + active incident → `rollback.sh` 12s → `good-v1` Healthy + resolved incident). Screenshots saved under `docs/images/` (`login.png`, `register.png`, `dashboard-healthy.png`, `dashboard-incident.png`, `dashboard-recovered.png`, `incident-history.png`). See `docs/evidence/E2E-results.md`. |
+| Warm dashboard render performance (20 runs, p95 ≤ 2,000 ms) | **Passed** | Chromium `161.0.8219.4` at `1280×800`: **min `80.70 ms`**, **median `85.33 ms`**, **mean `89.90 ms`**, **p95 `107.63 ms`**, **max `126.31 ms`** (≤ `2,000 ms` target). Confirmed in Playwright suite (`p95 = 65.8 ms`). See `docs/evidence/performance-results.md`. |
+| Real-world pilot testing (2–3 student developers) | **Pending** | Planned sessions (29 Dec / 2 Jan) awaiting verifiable participant notes (`P1`–`P3`), consent records, and genuine feedback in `docs/user-testing.md`. |
+| Independent fresh-clone rehearsal (≤ 5 min) | **Pending** | Prepared via `docs/evidence/PHASE5_TEAM_HANDOFF.md` and `docs/evidence/independent-rehearsal.md`. Must be completed independently by Eswar or Yashmieen. |
+| Independent rollback rehearsal (< 120s) | **Pending** | Prepared via `docs/evidence/PHASE5_TEAM_HANDOFF.md` and `docs/evidence/independent-rehearsal.md`. Prior 12s self-run is not counted as independent evidence. |

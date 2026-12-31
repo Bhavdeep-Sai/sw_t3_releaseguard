@@ -24,9 +24,9 @@ See [docs/PROBLEM_STATEMENT.md](docs/PROBLEM_STATEMENT.md) for the full problem 
 |---|---|---|---|
 | **F1** | One-command Docker Compose deployment, Nginx routing, service readiness and diagnostic logs | Must | **Merged & locally verified (PR #2, PR #26)** — second-person ≤ 5 min fresh-clone rehearsal pending |
 | **F2** | Application health monitoring, status dashboard and incident recording | Must | **Merged & live API verified (PR #27, #29, #34, #35)** — controlled faulty-release incident timing (≤ 35s) still pending |
-| **F3** | GitHub Actions CI, automated tests, image builds and full-stack smoke checks | Must | **In progress** (basic CI + disposable Postgres tests passing; Hadolint, full-stack Compose smoke, failure log retention & faulty PR test pending) |
-| **F4** | PostgreSQL persistence, logical backup and isolated restoration | Must | Pending (`scripts/backup.sh` and `scripts/restore.sh` are scaffolds) |
-| **F5** | Versioned releases, documented manual rollback and verified recovery | Must | Pending (`scripts/rollback.sh` is a scaffold) |
+| **F3** | GitHub Actions CI, automated tests, image builds and full-stack smoke checks | Must | **Full-stack CI merged (PR #39)** — Hadolint, builds, 5-service startup, smoke tests, log retention & cleanup passing; deliberately faulty PR test pending |
+| **F4** | PostgreSQL persistence, logical backup and isolated restoration | Must | **Implemented & locally verified (PR #40)** — `scripts/backup.sh`, `scripts/restore.sh`, SHA-256 checksum & isolated restore comparison |
+| **F5** | Versioned releases, documented manual rollback and verified recovery | Must | **Implemented (`feat/releaseguard-final-completion`)** — `docs/releases.json`, `scripts/rollback.sh`, and 12 mocked tests; independent teammate rehearsal pending |
 
 *Note: Authentication was added as a mentor-directed integration (issues #4, #5, #6; PRs #23–#25) without altering previously submitted PRD v1.3 (`docs/PRD.md`). Formal PRD scope approval update remains pending documentation. It uses PostgreSQL-backed sessions (`HttpOnly`, `SameSite=Lax` cookie scoped to `/api`), automatic `prisma migrate deploy` on API startup, and Nginx `Cache-Control: no-store` headers for `/api/auth/`.*
 
@@ -204,13 +204,13 @@ The **ReleaseGuard CI** workflow (`.github/workflows/ci.yml`) runs automatically
 - Manual trigger (`workflow_dispatch`)
 
 ### Required Job: `Verify Application`
-1. Installs dependencies deterministically with `npm ci` (Node.js 22).
+1. Runs Hadolint Dockerfile linting (`.hadolint.yaml`).
 2. Backend (`app/api/`): applies migrations to a disposable PostgreSQL service, runs ESLint, Prisma generate + TypeScript build, Vitest + Supertest tests.
 3. Frontend (`app/frontend/`): ESLint, Vitest component tests, TypeScript check + Vite production build.
 4. Demo service (`app/demo-service/`): TypeScript build.
-5. Docker Compose (`docker-compose.yml`): validates syntax and verifies the exact 5 services using disposable dummy configuration.
+5. Docker Compose (`docker-compose.yml`): validates syntax, builds all 3 project images, scans them with **Trivy** (`aquasec/trivy:0.58.1`, JSON + SARIF artifacts, CRITICAL gate), starts the full 5-service stack with bounded readiness checks, verifies only `nginx` publishes `127.0.0.1:8080`, runs `scripts/healthcheck.sh` & `scripts/auth-smoke-test.sh` (incl. `/api/status`), uploads diagnostic logs on failure, and cleans up disposable resources on `if: always()`.
 
-*Note: Full-stack Compose startup in CI, smoke tests through Nginx, Hadolint, controlled failure testing, and failure log retention remain pending under issue #11.*
+See [docs/SECURITY_SCANNING.md](docs/SECURITY_SCANNING.md) for the vulnerability policy and scan results, and [docs/GITHUB_BRANCH_PROTECTION.md](docs/GITHUB_BRANCH_PROTECTION.md) for branch-protection status.
 
 git pull origin main### Viewing Results & Troubleshooting Failed Checks
 1. Open the **Actions** tab on GitHub (or click **Details** on the `Verify Application` check in a pull request).
