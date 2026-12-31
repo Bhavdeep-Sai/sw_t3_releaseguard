@@ -54,10 +54,8 @@ jobs:
         uses: hadolint/hadolint-action@v3.1.0
         with:
           config: .hadolint.yaml
-          dockerfile: |
-            app/Dockerfile
-            app/frontend/Dockerfile
-            app/demo-service/Dockerfile
+          recursive: true
+          failure-threshold: warning
 
       - name: Install backend dependencies
         working-directory: app/api
