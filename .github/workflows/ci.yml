@@ -138,7 +138,7 @@ jobs:
             fi
             echo "PASS: Service ${svc} is healthy"
           done
-          published="$(docker compose ps --format '{{.Service}} {{.Ports}}' | grep '->' || true)"
+          published="$(docker compose ps --format '{{.Service}} {{.Ports}}' | grep -F -- '->' || true)"
           if ! echo "${published}" | grep -q '^nginx 127.0.0.1:8080->80/tcp'; then
             echo "FAIL: Expected only nginx on 127.0.0.1:8080->80/tcp; got:" >&2
             echo "${published}" >&2
