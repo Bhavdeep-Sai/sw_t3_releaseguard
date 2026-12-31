@@ -26,6 +26,9 @@ WORKDIR /app/api
 ENV NODE_ENV=production
 ENV PORT=3000
 
+RUN apk upgrade --no-cache && \
+    rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
+
 COPY --from=prod-deps /app/api/node_modules ./node_modules
 COPY --from=builder /app/api/dist ./dist
 COPY --from=builder /app/api/prisma ./prisma

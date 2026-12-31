@@ -124,6 +124,66 @@ jobs:
       - name: Build Docker images
         run: docker compose build
 
+      - name: Scan built project images with Trivy (JSON + SARIF)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/security
+          IMAGES=(
+            "api:releaseguard-api:phase1"
+            "frontend:releaseguard-frontend:phase1"
+            "demo-service:releaseguard-demo:good-v1"
+          )
+          CRIT_FOUND=0
+          for entry in "${IMAGES[@]}"; do
+            name="${entry%%:*}"
+            ref="${entry#*:}"
+            echo "Scanning ${ref}..."
+            docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "${PWD}/artifacts/security:/reports" \
+              aquasec/trivy:0.58.1 image \
+              --severity CRITICAL,HIGH,MEDIUM,LOW \
+              --format json \
+              --output "/reports/${name}.json" \
+              --quiet \
+              "${ref}"
+            docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "${PWD}/artifacts/security:/reports" \
+              aquasec/trivy:0.58.1 image \
+              --severity CRITICAL,HIGH,MEDIUM,LOW \
+              --format sarif \
+              --output "/reports/${name}.sarif" \
+              --quiet \
+              "${ref}"
+            # Enforce policy: fail gate on unreviewed CRITICAL vulnerabilities
+            if ! docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              aquasec/trivy:0.58.1 image \
+              --severity CRITICAL \
+              --exit-code 1 \
+              --quiet \
+              "${ref}"; then
+              echo "FAIL: CRITICAL vulnerabilities found in ${ref}" >&2
+              CRIT_FOUND=1
+            fi
+          done
+          if [[ "${CRIT_FOUND}" -ne 0 ]]; then
+            echo "FAIL: Trivy CRITICAL vulnerability gate failed. Inspect artifacts/security/ reports." >&2
+            exit 1
+          fi
+          echo "PASS: Trivy scans complete; no CRITICAL vulnerabilities detected."
+
+      - name: Upload Trivy security scan reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-security-reports-${{ github.run_id }}
+          path: artifacts/security/
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Start full five-service Compose stack (bounded readiness wait)
         shell: bash
         run: |
@@ -159,6 +219,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if [[ "${CI_SIMULATE_FAILURE:-false}" == "true" ]]; then
+            echo "ERROR: Simulated controlled CI failure injected (CI_SIMULATE_FAILURE=true)." >&2
+            exit 1
+          fi
           # Allow the 10s in-process monitor loop to record at least one check
           sleep 12
           bash scripts/auth-smoke-test.sh

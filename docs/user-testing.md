@@ -17,15 +17,76 @@
 - **Evidence received for this log:** None beyond completion; participant identifiers, consent, environment, task completion times, observations, and feedback remain unverified and are not recorded as results.
 - **Next step:** Add a session entry below only from genuine notes supplied by the facilitator, with consent and anonymisation respected.
 
-## Evidence Update — 2026-12-31
+## Evidence Update — 2026-12-31 (Phase 5 Preparation)
 
-- The first pilot remains **reported as completed**, but the log still has no
-  participant notes, consent record, observations, or feedback to verify.
-- No new participant session was conducted or documented for this update.
-- No user feedback or task timings have been inferred from engineering checks.
-  Add a session entry only after the facilitator provides genuine, consented
-  notes; technical verification results are tracked in
-  [FRONTEND_TESTING.md](./FRONTEND_TESTING.md).
+- The first scheduled date (`2026-12-29`) has passed, and the second planned session is `2027-01-02`.
+- **Pilot status:** **Pending** — no verifiable participant notes, consent records, task timings, or feedback entries have been submitted yet.
+- The uncoached testing guide, questions, and anonymized participant templates (`P1`, `P2`, `P3`) below are ready for genuine collection.
+- Do **not** record a session as completed until genuine participant feedback is entered.
+
+---
+
+## Planned vs. Completed Sessions
+
+| Slot | Planned Date | Participant ID | Status |
+|---|---|---|---|
+| Pilot 1 | 2026-12-29 / TBD | `P1` | **Pending** (no verifiable notes received) |
+| Pilot 2 | 2027-01-02 | `P2` | **Pending** |
+| Pilot 3 | 2027-01-02 | `P3` | **Pending** |
+
+---
+
+## Uncoached Student Developer Testing Guide (2–3 Participants)
+
+Let each participant explore ReleaseGuard independently without coaching them through every click. Keep feedback anonymous (`P1`, `P2`, `P3`) unless they explicitly consent to having their name recorded. Do **not** collect passwords or personal account credentials.
+
+### Tasks
+1. Open ReleaseGuard and explain what the dashboard communicates.
+2. Identify whether the monitored service is healthy or unhealthy.
+3. Locate an active incident (during a controlled failure demo).
+4. Explain the incident details and recovery status.
+5. Find the service version.
+6. Describe what they would do next if the service became unhealthy.
+7. Share feedback about confusing labels, missing information, navigation, and usability.
+
+### Feedback Questions
+- Was the dashboard easy to understand?
+- Could you identify an unhealthy service quickly?
+- Was the incident information clear?
+- Was the recovery status understandable?
+- What confused you?
+- What is the one improvement you would prioritize?
+
+---
+
+## Completed Participant Records
+
+### Participant `P1` — Status: `Pending`
+- **Consent recorded:** `Pending`
+- **Date / Environment:** `Pending`
+- **Task observations:** `Pending`
+- **Answers to feedback questions:** `Pending`
+- **Issues discovered:** `Pending`
+- **Improvements made:** `Pending`
+- **Follow-up verification:** `Pending`
+
+### Participant `P2` — Status: `Pending`
+- **Consent recorded:** `Pending`
+- **Date / Environment:** `Pending`
+- **Task observations:** `Pending`
+- **Answers to feedback questions:** `Pending`
+- **Issues discovered:** `Pending`
+- **Improvements made:** `Pending`
+- **Follow-up verification:** `Pending`
+
+### Participant `P3` — Status: `Pending`
+- **Consent recorded:** `Pending`
+- **Date / Environment:** `Pending`
+- **Task observations:** `Pending`
+- **Answers to feedback questions:** `Pending`
+- **Issues discovered:** `Pending`
+- **Improvements made:** `Pending`
+- **Follow-up verification:** `Pending`
 
 ---
 

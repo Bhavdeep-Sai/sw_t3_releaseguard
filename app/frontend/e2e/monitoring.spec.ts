@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Cookie, type Page } from "@playwright/test";
 import type { MonitoringStatus } from "../src/monitoring/monitoringApi";
 
 const email = process.env.E2E_EMAIL;
@@ -7,6 +7,8 @@ const requiredServiceStatus = process.env.E2E_REQUIRED_SERVICE_STATUS;
 const requireActiveIncident = process.env.E2E_REQUIRE_ACTIVE_INCIDENT === "true";
 const requireResolvedIncident =
   process.env.E2E_REQUIRE_RESOLVED_INCIDENT === "true";
+
+let authCookies: Cookie[] = [];
 
 async function fetchRealStatus(page: Page): Promise<MonitoringStatus> {
   const response = await page.request.get("/api/status");
@@ -27,19 +29,40 @@ async function fetchRealStatus(page: Page): Promise<MonitoringStatus> {
   return payload.data as MonitoringStatus;
 }
 
-test.beforeEach(async ({ page }) => {
+test.beforeAll(async ({ browser }) => {
+  if (!email || !password) {
+    return;
+  }
+
+  // Sign in once via the real login UI to stay within the API's 10-per-15m
+  // login rate limit while still exercising the full browser authentication flow.
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  try {
+    await page.goto("/login");
+    await page.getByLabel("Email address").fill(email);
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await Promise.all([
+      page.waitForURL((url) => url.pathname === "/"),
+      page.getByRole("button", { name: "Sign in" }).click(),
+    ]);
+    await expect(
+      page.getByRole("heading", { name: "Service health" })
+    ).toBeVisible();
+    authCookies = await context.cookies();
+  } finally {
+    await context.close();
+  }
+});
+
+test.beforeEach(async ({ context, page }) => {
   test.skip(
     !email || !password,
     "Set E2E_EMAIL and E2E_PASSWORD to a dedicated ReleaseGuard test account."
   );
 
-  await page.goto("/login");
-  await page.getByLabel("Email address").fill(email!);
-  await page.getByLabel("Password").fill(password!);
-  await Promise.all([
-    page.waitForURL((url) => url.pathname === "/"),
-    page.getByRole("button", { name: "Sign in" }).click(),
-  ]);
+  await context.addCookies(authCookies);
+  await page.goto("/");
   await expect(
     page.getByRole("heading", { name: "Service health" })
   ).toBeVisible();
@@ -86,13 +109,24 @@ test("keeps the dashboard loading indicator visible during a live refresh", asyn
   page,
 }) => {
   let releaseRequest!: () => void;
+  let routeDone!: () => void;
   const requestGate = new Promise<void>((resolve) => {
     releaseRequest = resolve;
   });
-  await page.route("**/api/status", async (route) => {
-    await requestGate;
-    await route.continue();
+  const routeFinished = new Promise<void>((resolve) => {
+    routeDone = resolve;
   });
+  const statusHandler = async (route: import("@playwright/test").Route) => {
+    await requestGate;
+    try {
+      await route.continue();
+    } catch {
+      // Ignore if test context closed before continuation.
+    } finally {
+      routeDone();
+    }
+  };
+  await page.route("**/api/status", statusHandler);
 
   try {
     await page.getByRole("button", { name: "Refresh" }).click();
@@ -104,7 +138,8 @@ test("keeps the dashboard loading indicator visible during a live refresh", asyn
     ).toBeVisible();
   } finally {
     releaseRequest();
-    await page.unroute("**/api/status");
+    await routeFinished;
+    await page.unroute("**/api/status", statusHandler);
   }
 
   await expect(page.getByRole("button", { name: "Refresh" })).toBeEnabled();
@@ -115,14 +150,14 @@ test("shows a monitoring API failure and recovers using the live API", async ({
 }) => {
   await page.route("**/api/status", (route) => route.abort());
   await page.getByRole("button", { name: "Refresh" }).click();
-  await expect(page.getByText("Monitoring API unavailable")).toBeVisible();
+  await expect(page.getByText("Live status could not be verified")).toBeVisible();
   await expect(
     page.getByText("Could not connect to the monitoring API.")
   ).toBeVisible();
 
   await page.unroute("**/api/status");
   await page.getByRole("button", { name: "Retry" }).click();
-  await expect(page.getByText("Monitoring API unavailable")).toBeHidden();
+  await expect(page.getByText("Live status could not be verified")).toBeHidden();
   await expect(
     page.getByRole("heading", { name: "Service health" })
   ).toBeVisible();
@@ -184,7 +219,11 @@ test("renders live active incidents", async ({ page }) => {
 
   if (status.incidents.active.length === 0) {
     expect(requireActiveIncident, "A controlled failure should open an incident").toBeFalsy();
-    await expect(page.getByText("No active incidents")).toBeVisible();
+    if (status.incidents.recentlyResolved.length === 0) {
+      await expect(page.getByText("No active incidents")).toBeVisible();
+    } else {
+      await expect(page.getByRole("article", { name: "Active incidents: 0" })).toBeVisible();
+    }
   }
   for (const incident of status.incidents.active) {
     const service = status.services.find(({ id }) => id === incident.serviceId);

@@ -13,6 +13,9 @@ RUN npm run build
 FROM node:22-alpine AS runner
 WORKDIR /app
 
+RUN apk upgrade --no-cache && \
+    rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
+
 ARG APP_VERSION=1.0.0
 ARG RELEASE_HEALTH_MODE=healthy
 ENV NODE_ENV=production

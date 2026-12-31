@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "service": "demo-service",
+  "releases": [
+    {
+      "id": "demo-good-v1",
+      "imageName": "releaseguard-demo",
+      "imageTag": "good-v1",
+      "imageDigest": "sha256:101fdec747aca9d2503808a8d5f752454def07caa0434ff662ff4bd8654cac22",
+      "commitId": "cfb3f84",
+      "expectedVersion": "1.0.0",
+      "healthMode": "healthy",
+      "compatible": true,
+      "createdAt": "2026-12-31T10:55:00Z",
+      "status": "verified_baseline",
+      "knownGood": true,
+      "faulty": false,
+      "notes": "Baseline healthy demo-service release image (v1.0.0)."
+    },
+    {
+      "id": "demo-bad-v1",
+      "imageName": "releaseguard-demo",
+      "imageTag": "bad-v1",
+      "imageDigest": "sha256:67c7a5b378de06798e52c43fc38d00abfd1584ca01a9d3949a72117b3a5aa752",
+      "commitId": "cfb3f84",
+      "expectedVersion": "1.1.0-faulty",
+      "healthMode": "faulty",
+      "compatible": true,
+      "createdAt": "2026-12-31T10:55:00Z",
+      "status": "faulty_simulation",
+      "knownGood": false,
+      "faulty": true,
+      "notes": "Deliberately faulty compatible release (/live returns 200, /health returns 503) for F2/F5 rollback testing."
+    }
+  ]
+}
