@@ -62,7 +62,7 @@ describe("RootApplication authentication & protected routes", () => {
     expect(
       await screen.findByRole("heading", { name: "Sign in to your account" })
     ).toBeInTheDocument();
-    expect(window.location.pathname).toBe("/login");
+    await waitFor(() => expect(window.location.pathname).toBe("/login"));
   });
 
   it("renders the registration page at /register when unauthenticated", async () => {
